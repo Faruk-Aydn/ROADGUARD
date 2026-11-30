@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ApiError, getSystemHealth, resolveApiBaseUrl } from "./apiClient";
+import { ApiError, getSystemHealth, login, logout, resolveApiBaseUrl } from "./apiClient";
 
 describe("apiClient", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    document.cookie = "roadguard_csrf=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/";
   });
 
   it("strips trailing slashes when resolving API base URL", () => {
@@ -62,5 +63,48 @@ describe("apiClient", () => {
       code: "NOT_FOUND",
       message: "Kayıt bulunamadı.",
     } satisfies Partial<ApiError>);
+  });
+
+  it("sends credentials on login and attaches X-CSRF-Token on unsafe requests", async () => {
+    const user = {
+      id: 1,
+      name: "Sistem Yöneticisi",
+      email: "admin@roadguard.org",
+      role: "ADMIN",
+      is_active: true,
+      created_at: "2026-11-30T15:00:00Z",
+    };
+
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify(user), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ message: "Oturum kapatıldı." }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const loggedIn = await login("admin@roadguard.org", "secret");
+    expect(loggedIn.email).toBe("admin@roadguard.org");
+
+    document.cookie = "roadguard_csrf=csrf-test-token-123; path=/";
+    await logout();
+
+    const logoutCall = fetchMock.mock.calls[1];
+    expect(logoutCall[0]).toMatch(/\/api\/v1\/auth\/logout$/);
+    expect(logoutCall[1]).toMatchObject({
+      method: "POST",
+      credentials: "include",
+      headers: expect.objectContaining({
+        "X-CSRF-Token": "csrf-test-token-123",
+      }),
+    });
   });
 });
