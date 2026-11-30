@@ -19,10 +19,21 @@ from roadguard_vision.errors import (
     SourceOpenError,
     VisionError,
 )
-from roadguard_vision.pipeline import FrameAnnotator, MetricsSummary, MetricsTracker
+from roadguard_vision.pipeline import (
+    FrameAnnotator,
+    MetricsSummary,
+    MetricsTracker,
+    PipelineSummary,
+    RecordedEvent,
+    VisionPipeline,
+)
 from roadguard_vision.sources import CameraSource, FrameSource, ImageSource, VideoFileSource
 from roadguard_vision.storage import EvidencePaths, EvidenceWriter
-from roadguard_vision.tracking import DeduplicatorConfig, EventDeduplicator
+from roadguard_vision.tracking import (
+    DeduplicatorConfig,
+    DeduplicatorSummary,
+    EventDeduplicator,
+)
 from roadguard_vision.types import (
     BoundingBox,
     DamageEvent,
@@ -43,6 +54,7 @@ __all__ = [
     "DamageEvent",
     "DamageType",
     "DeduplicatorConfig",
+    "DeduplicatorSummary",
     "Detection",
     "DeviceUnavailableError",
     "EventDeduplicator",
@@ -62,11 +74,14 @@ __all__ = [
     "ModelHashMismatchError",
     "ModelUnavailableError",
     "PipelineConfig",
+    "PipelineSummary",
+    "RecordedEvent",
     "SourceOpenError",
     "SourceType",
     "TrackedDetection",
     "VideoFileSource",
     "VisionError",
+    "VisionPipeline",
     "YoloRoadDamageDetector",
     "compute_file_sha256",
     "load_model_classes_config",

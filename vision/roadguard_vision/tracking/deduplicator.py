@@ -15,6 +15,15 @@ class DeduplicatorConfig(BaseModel):
     max_missing_frames: int = Field(default=30, ge=1, le=600)
 
 
+@dataclass(frozen=True, slots=True)
+class DeduplicatorSummary:
+    """Summary counts produced when a deduplication session is finalized."""
+
+    emitted_event_count: int
+    discarded_unconfirmed_count: int
+    skipped_untracked_count: int
+
+
 @dataclass(slots=True)
 class _TrackState:
     hit_count: int
@@ -44,6 +53,7 @@ class EventDeduplicator:
         self._tracks: dict[int, _TrackState] = {}
         self._occurrences: dict[int, int] = {}
         self._emitted_event_count = 0
+        self._discarded_unconfirmed_count = 0
         self._skipped_untracked_count = 0
 
     @property
@@ -59,6 +69,10 @@ class EventDeduplicator:
         return self._emitted_event_count
 
     @property
+    def discarded_unconfirmed_count(self) -> int:
+        return self._discarded_unconfirmed_count
+
+    @property
     def skipped_untracked_count(self) -> int:
         return self._skipped_untracked_count
 
@@ -69,6 +83,8 @@ class EventDeduplicator:
             if current_frame_index - state.last_seen_frame > self._config.max_missing_frames
         ]
         for tid in expired:
+            if not self._tracks[tid].emitted:
+                self._discarded_unconfirmed_count += 1
             del self._tracks[tid]
 
     def process(
@@ -138,9 +154,22 @@ class EventDeduplicator:
 
         return emitted_events
 
+    def finalize(self) -> DeduplicatorSummary:
+        """Close the deduplication session and discard unconfirmed active tracks."""
+        for state in self._tracks.values():
+            if not state.emitted:
+                self._discarded_unconfirmed_count += 1
+        self._tracks.clear()
+        return DeduplicatorSummary(
+            emitted_event_count=self._emitted_event_count,
+            discarded_unconfirmed_count=self._discarded_unconfirmed_count,
+            skipped_untracked_count=self._skipped_untracked_count,
+        )
+
     def reset(self) -> None:
         """Clear all per-session correlation state."""
         self._tracks.clear()
         self._occurrences.clear()
         self._emitted_event_count = 0
+        self._discarded_unconfirmed_count = 0
         self._skipped_untracked_count = 0

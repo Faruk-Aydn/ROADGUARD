@@ -85,7 +85,7 @@ class DamageEvent:
     """Deduplicated road damage event ready to be persisted with evidence."""
 
     event_key: str
-    track_id: int
+    track_id: int | None
     damage_type: DamageType
     raw_class_name: str
     confidence: float
@@ -105,7 +105,7 @@ class FrameResult:
     """Full pipeline output for a single processed frame."""
 
     packet: FramePacket
-    detections: tuple[TrackedDetection, ...]
+    detections: tuple[Detection | TrackedDetection, ...]
     metrics: FrameMetrics
     new_events: tuple[DamageEvent, ...]
     annotated_image: Any = None

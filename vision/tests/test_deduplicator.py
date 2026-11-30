@@ -136,3 +136,24 @@ def test_short_disappearance_keeps_single_event_and_expiry_allows_new_occurrence
     reoccurred = dedup.process(_packet(10), [_tracked(4)])
     assert len(reoccurred) == 1
     assert reoccurred[0].event_key == "s9-t4-o2"
+
+
+def test_finalize_discards_unconfirmed_tracks_and_is_idempotent() -> None:
+    dedup = EventDeduplicator("55", DeduplicatorConfig(min_track_frames=3, max_missing_frames=10))
+    # Track 1 confirms; Track 2 stays unconfirmed (2 hits); Track -1 is untracked
+    dedup.process(_packet(0), [_tracked(1), _tracked(2), _tracked(-1)])
+    dedup.process(_packet(1), [_tracked(1), _tracked(2)])
+    confirmed = dedup.process(_packet(2), [_tracked(1)])
+    assert len(confirmed) == 1
+    assert dedup.active_track_count == 2
+
+    summary = dedup.finalize()
+    assert summary.emitted_event_count == 1
+    assert summary.discarded_unconfirmed_count == 1
+    assert summary.skipped_untracked_count == 1
+    assert dedup.active_track_count == 0
+    assert dedup.discarded_unconfirmed_count == 1
+
+    # Idempotent repeated finalize() does not double-count
+    summary_again = dedup.finalize()
+    assert summary_again == summary
