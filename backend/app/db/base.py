@@ -1,0 +1,25 @@
+"""SQLAlchemy declarative base with deterministic PostgreSQL constraint naming."""
+
+from datetime import UTC, datetime
+
+from sqlalchemy import MetaData
+from sqlalchemy.orm import DeclarativeBase
+
+POSTGRES_NAMING_CONVENTION = {
+    "ix": "ix_%(column_0_label)s",
+    "uq": "uq_%(table_name)s_%(column_0_name)s",
+    "ck": "ck_%(table_name)s_%(constraint_name)s",
+    "fk": "fk_%(table_name)s_%(column_0_name)s_%(referred_table_name)s",
+    "pk": "pk_%(table_name)s",
+}
+
+
+def utc_now() -> datetime:
+    """Return current timezone-aware UTC timestamp."""
+    return datetime.now(UTC)
+
+
+class Base(DeclarativeBase):
+    """Base class for all RoadGuard SQLAlchemy ORM models."""
+
+    metadata = MetaData(naming_convention=POSTGRES_NAMING_CONVENTION)
