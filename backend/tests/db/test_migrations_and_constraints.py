@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.db.session import check_database_health, create_db_engine
-from app.models import Detection, DetectionStatusHistory
+from app.models import AnalysisSession, Detection, DetectionStatusHistory
 from tests.conftest import InvalidTestDatabaseConfigError, validate_test_database_url
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
@@ -185,3 +185,103 @@ def test_transaction_rolls_back_atomically_on_history_failure(
         assert persisted.status == "PENDING"
         session.delete(persisted)
         session.commit()
+
+
+def test_migration_0002_preserves_data_and_supports_image_and_downgrade(pg_test_url: str) -> None:
+    cfg = _make_alembic_config(pg_test_url)
+    command.downgrade(cfg, "0001_initial_schema")
+
+    engine = create_db_engine(pg_test_url)
+    try:
+        # Insert legacy 0001 rows before upgrading to 0002
+        with engine.begin() as conn:
+            session_id = conn.execute(
+                text(
+                    "INSERT INTO analysis_sessions "
+                    "(source_type, source_name, confidence_threshold, status, frames_processed) "
+                    "VALUES ('VIDEO', 'legacy.mp4', 0.4, 'COMPLETED', 120) RETURNING id"
+                )
+            ).scalar_one()
+            conn.execute(
+                text(
+                    "INSERT INTO detections "
+                    "(event_key, session_id, track_id, damage_type, raw_class_name, confidence, "
+                    "priority_score, priority_level, priority_breakdown, bbox_x, bbox_y, "
+                    "bbox_width, bbox_height, frame_width, frame_height, detected_at, "
+                    "source_type, source_name, status) "
+                    "VALUES ('legacy-s1-t1', :sid, 1, 'POTHOLE', 'pothole', 0.9, 80.0, 'CRITICAL', "
+                    "'{\"score\": 80}'::jsonb, 1, 2, 30, 40, 1280, 720, now(), "
+                    "'VIDEO', 'legacy.mp4', 'PENDING')"
+                ),
+                {"sid": session_id},
+            )
+
+        # Upgrade 0001 -> 0002 (head)
+        command.upgrade(cfg, "head")
+
+        with Session(engine) as db:
+            legacy_session = db.get(AnalysisSession, session_id)
+            assert legacy_session is not None
+            assert legacy_session.source_name == "legacy.mp4"
+            assert legacy_session.created_at == legacy_session.started_at
+            assert legacy_session.attempt_count == 0
+            assert legacy_session.max_attempts == 3
+            assert legacy_session.cancel_requested is False
+
+            # Insert new IMAGE session & NULL track_id detection
+            img_session = AnalysisSession(
+                source_type="IMAGE",
+                source_name="foto.jpg",
+                confidence_threshold=0.35,
+                status="QUEUED",
+                total_frames=1,
+            )
+            db.add(img_session)
+            db.flush()
+            assert img_session.started_at is None
+
+            img_det = Detection(
+                event_key="s_img-f0-d0",
+                session_id=img_session.id,
+                track_id=None,
+                damage_type="CRACK",
+                raw_class_name="transverse_crack",
+                confidence=0.62,
+                priority_score=45.0,
+                priority_level="MEDIUM",
+                priority_breakdown={"score": 45.0},
+                bbox_x=10,
+                bbox_y=15,
+                bbox_width=40,
+                bbox_height=25,
+                frame_width=1280,
+                frame_height=720,
+                detected_at=datetime.now(UTC),
+                source_type="IMAGE",
+                source_name="foto.jpg",
+                status="PENDING",
+            )
+            db.add(img_det)
+            db.commit()
+
+            # Verify partial queue index exists in PostgreSQL
+            idx_row = db.execute(
+                text(
+                    "SELECT indexname FROM pg_indexes "
+                    "WHERE tablename = 'analysis_sessions' "
+                    "AND indexname = 'ix_analysis_sessions_queue_claim'"
+                )
+            ).scalar_one_or_none()
+            assert idx_row == "ix_analysis_sessions_queue_claim"
+
+        # Downgrade 0002 -> 0001 must succeed even with IMAGE & NULL started_at/track_id rows
+        command.downgrade(cfg, "0001_initial_schema")
+        # Restore to head cleanly and clean up test rows
+        command.upgrade(cfg, "head")
+        with engine.begin() as conn:
+            conn.execute(
+                text("DELETE FROM detections WHERE event_key IN ('legacy-s1-t1', 's_img-f0-d0')")
+            )
+            conn.execute(text("DELETE FROM analysis_sessions"))
+    finally:
+        engine.dispose()

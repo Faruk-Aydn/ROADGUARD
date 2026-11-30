@@ -33,6 +33,12 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
     log_level: str = "INFO"
     storage_root: str = "./storage"
+    max_image_upload_mb: int = 20
+    max_video_upload_mb: int = 250
+    min_free_disk_mb: int = 512
+    max_pending_jobs_per_user: int = 5
+    worker_stale_lock_seconds: int = 120
+    default_max_job_attempts: int = 3
 
     jwt_secret_key: str = _DEV_DEFAULT_JWT_SECRET
     jwt_algorithm: str = "HS256"

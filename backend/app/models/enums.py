@@ -9,17 +9,22 @@ class UserRole(StrEnum):
 
 
 class SourceType(StrEnum):
+    IMAGE = "IMAGE"
     CAMERA = "CAMERA"
     VIDEO = "VIDEO"
     DEMO = "DEMO"
 
 
 class SessionStatus(StrEnum):
+    PENDING = "PENDING"
+    QUEUED = "QUEUED"
+    PROCESSING = "PROCESSING"
     RUNNING = "RUNNING"
     PAUSED = "PAUSED"
     STOPPED = "STOPPED"
     COMPLETED = "COMPLETED"
     FAILED = "FAILED"
+    CANCELLED = "CANCELLED"
 
 
 class DamageType(StrEnum):

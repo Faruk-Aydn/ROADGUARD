@@ -30,7 +30,10 @@ class Detection(Base):
             "priority_level IN ('CRITICAL', 'HIGH', 'MEDIUM', 'LOW')",
             name="priority_level_valid",
         ),
-        CheckConstraint("source_type IN ('CAMERA', 'VIDEO', 'DEMO')", name="source_type_valid"),
+        CheckConstraint(
+            "source_type IN ('IMAGE', 'CAMERA', 'VIDEO', 'DEMO')",
+            name="source_type_valid",
+        ),
         CheckConstraint(
             "status IN ('PENDING', 'PLANNED', 'COMPLETED', 'INVALID')",
             name="status_valid",
@@ -66,7 +69,7 @@ class Detection(Base):
         nullable=True,
         index=True,
     )
-    track_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    track_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     damage_type: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
     raw_class_name: Mapped[str] = mapped_column(String(64), nullable=False)
     confidence: Mapped[float] = mapped_column(Float, nullable=False)
