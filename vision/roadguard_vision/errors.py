@@ -19,3 +19,7 @@ class SourceOpenError(VisionError):
 
 class DeviceUnavailableError(VisionError):
     """Raised when an explicitly requested compute device (e.g. CUDA) is unavailable."""
+
+
+class EvidenceWriteError(VisionError):
+    """Raised when saving evidence images fails or a path violates safety rules."""
