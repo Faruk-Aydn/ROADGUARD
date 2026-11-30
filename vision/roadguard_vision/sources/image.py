@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import cv2
+import numpy as np
 
 from roadguard_vision.errors import SourceOpenError
 from roadguard_vision.sources.base import FrameSource
@@ -56,7 +57,19 @@ class ImageSource(FrameSource):
         if not self._path.is_file():
             raise SourceOpenError(f"Görüntü dosyası bulunamadı: {self._path}")
 
-        image = cv2.imread(str(self._path))
+        try:
+            raw_bytes = np.fromfile(str(self._path), dtype=np.uint8)
+        except OSError as exc:
+            raise SourceOpenError(f"Görüntü dosyası okunamadı: {self._path}") from exc
+
+        if raw_bytes.size == 0:
+            raise SourceOpenError(f"Görüntü dosyası boş veya bozuk: {self._path}")
+
+        try:
+            image = cv2.imdecode(raw_bytes, cv2.IMREAD_COLOR)
+        except cv2.error as exc:
+            raise SourceOpenError(f"Görüntü dosyası çözümlenemedi: {self._path}") from exc
+
         if image is None or image.size == 0:
             raise SourceOpenError(f"Görüntü dosyası okunamadı veya bozuk: {self._path}")
 
