@@ -10,6 +10,7 @@ from roadguard_vision.config import (
     resolve_device,
     validate_model_names,
 )
+from roadguard_vision.detectors import BaseDetector, YoloRoadDamageDetector
 from roadguard_vision.errors import (
     DeviceUnavailableError,
     ModelHashMismatchError,
@@ -31,6 +32,7 @@ from roadguard_vision.types import (
 )
 
 __all__ = [
+    "BaseDetector",
     "BoundingBox",
     "CameraSource",
     "ClassMappingEntry",
@@ -53,6 +55,7 @@ __all__ = [
     "TrackedDetection",
     "VideoFileSource",
     "VisionError",
+    "YoloRoadDamageDetector",
     "compute_file_sha256",
     "load_model_classes_config",
     "resolve_device",

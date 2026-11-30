@@ -1,11 +1,10 @@
 # RoadGuard — Model Sınıf Eşleme ve Doğrulama Yapılandırması
 #
-# NOT: Aşağıdaki sınıf sırası ve SHA256 alanı A1 iskeletidir.
-# A5 aşamasında indirilen ağırlık dosyasından (model.names) gerçek indeks sırası
-# ve SHA256 değeri otomatik okunup bu dosyaya işlenecektir.
+# Doğrulandı: A4.2 aşamasında `models/weights/rdd2022-yolov8s.pt` ağırlık dosyasının
+# gerçek `model.names` sözlüğü ve SHA256 özeti okunarak sabitlenmiştir.
 
 model_id: dronefreak/rdd2022-yolov8s
-weights_sha256: null
+weights_sha256: 94945fc2d4fe22f6c846109030e90411d342fafd86e63c7ac0aa396e364dfc55
 
 expected_classes:
   - longitudinal_crack
