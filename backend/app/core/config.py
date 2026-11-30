@@ -39,6 +39,13 @@ class Settings(BaseSettings):
     max_pending_jobs_per_user: int = 5
     worker_stale_lock_seconds: int = 120
     default_max_job_attempts: int = 3
+    model_weights_path: str = "./models/weights/rdd2022-yolov8s.pt"
+    model_classes_config_path: str = "./vision/configs/model_classes.yaml"
+    vision_device: str = "auto"
+    vision_min_track_frames: int = 3
+    worker_poll_interval_seconds: float = 1.0
+    worker_heartbeat_every_n_frames: int = 5
+    worker_stale_check_interval_seconds: float = 30.0
 
     jwt_secret_key: str = _DEV_DEFAULT_JWT_SECRET
     jwt_algorithm: str = "HS256"
@@ -85,7 +92,21 @@ class Settings(BaseSettings):
     @property
     def resolved_storage_root(self) -> Path:
         """Resolve storage root path relative to the repository root."""
-        path = Path(self.storage_root)
+        return self._resolve_repo_path(self.storage_root)
+
+    @property
+    def resolved_model_weights_path(self) -> Path:
+        """Resolve YOLO weights path relative to the repository root."""
+        return self._resolve_repo_path(self.model_weights_path)
+
+    @property
+    def resolved_model_classes_config_path(self) -> Path:
+        """Resolve model class mapping YAML path relative to the repository root."""
+        return self._resolve_repo_path(self.model_classes_config_path)
+
+    @staticmethod
+    def _resolve_repo_path(raw_path: str) -> Path:
+        path = Path(raw_path)
         if path.is_absolute():
             return path
         return (REPO_ROOT / path).resolve()

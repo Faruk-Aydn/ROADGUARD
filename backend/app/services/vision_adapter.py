@@ -1,0 +1,185 @@
+"""Backend adapter bridging FastAPI/SQLAlchemy sessions with independent roadguard_vision."""
+
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+
+from roadguard_vision.config import PipelineConfig, load_model_classes_config
+from roadguard_vision.detectors.base import BaseDetector
+from roadguard_vision.detectors.yolo_detector import YoloRoadDamageDetector
+from roadguard_vision.errors import SourceOpenError
+from roadguard_vision.pipeline.pipeline import RecordedEvent, VisionPipeline
+from roadguard_vision.sources.base import FrameSource
+from roadguard_vision.sources.image import ImageSource
+from roadguard_vision.sources.video import VideoFileSource
+from roadguard_vision.storage.evidence_writer import EvidenceWriter
+from roadguard_vision.types import FrameResult
+
+from app.models.analysis_session import AnalysisSession
+from app.models.enums import SourceType
+from app.services.storage_service import StorageService
+
+
+@dataclass(frozen=True, slots=True)
+class VisionExecutionResult:
+    """Backend-friendly summary returned after executing an AnalysisSession."""
+
+    session_id: int
+    source_type: str
+    frames_processed: int
+    frames_with_detections: int
+    total_detections: int
+    avg_fps: float
+    avg_inference_ms: float
+    avg_total_ms: float
+    cancelled: bool
+    device: str
+    events: tuple[RecordedEvent, ...]
+    evidence_root: Path | None = None
+
+
+class VisionAdapter:
+    """Translates AnalysisSession jobs into VisionPipeline runs without coupling vision to DB."""
+
+    def __init__(
+        self,
+        storage_service: StorageService,
+        *,
+        weights_path: Path | str | None = None,
+        classes_config_path: Path | str | None = None,
+        device: str = "auto",
+        min_track_frames: int = 3,
+        detector: BaseDetector | None = None,
+        evidence_writer_factory: Callable[[Path], EvidenceWriter] | None = None,
+    ) -> None:
+        self._storage = storage_service
+        self._device_preference = device
+        self._min_track_frames = min_track_frames
+        self._evidence_writer_factory = evidence_writer_factory or (
+            lambda root: EvidenceWriter(root)
+        )
+
+        if detector is not None:
+            self._detector: BaseDetector = detector
+        else:
+            if weights_path is None or classes_config_path is None:
+                raise ValueError(
+                    "weights_path and classes_config_path are required when detector is omitted."
+                )
+            classes_cfg = load_model_classes_config(classes_config_path)
+            pipeline_cfg = PipelineConfig(
+                device=device,
+                min_track_frames=min_track_frames,
+            )
+            self._detector = YoloRoadDamageDetector(
+                weights_path,
+                classes_cfg,
+                pipeline_cfg,
+            )
+
+    @property
+    def is_loaded(self) -> bool:
+        return self._detector.is_loaded
+
+    @property
+    def device(self) -> str:
+        return self._detector.device or self._device_preference
+
+    def load_model(self) -> None:
+        """Load the YOLO detector once into memory if not already loaded."""
+        if not self._detector.is_loaded:
+            self._detector.load()
+
+    def _build_source(self, session: AnalysisSession) -> FrameSource:
+        if not session.input_file_path:
+            raise SourceOpenError(
+                f"Oturum {session.id} için analiz edilecek girdi dosyası yolu tanımlı değil."
+            )
+
+        resolved_input = self._storage.resolve_relative_path(session.input_file_path)
+        if not resolved_input.is_file():
+            raise SourceOpenError(f"Analiz girdi dosyası bulunamadı: {resolved_input}")
+
+        if session.source_type == SourceType.IMAGE.value:
+            return ImageSource(resolved_input)
+        if session.source_type == SourceType.VIDEO.value:
+            return VideoFileSource(resolved_input, is_demo=False)
+        if session.source_type == SourceType.DEMO.value:
+            return VideoFileSource(resolved_input, is_demo=True)
+
+        raise SourceOpenError(
+            f"Worker akışı bu kaynak türünü desteklemiyor: {session.source_type}"
+        )
+
+    def _evidence_dir_for_session(self, session_id: int) -> Path:
+        root = (self._storage.storage_root / "evidence" / f"s{session_id}").resolve()
+        if not root.is_relative_to(self._storage.storage_root):
+            raise ValueError("Kanıt dizini depolama kök dizini dışına çıkamaz.")
+        return root
+
+    def _release_cuda_cache(self) -> None:
+        if not self.device.lower().startswith("cuda"):
+            return
+        try:
+            import torch
+
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
+        except ImportError:
+            pass
+
+    def run_session(
+        self,
+        session: AnalysisSession,
+        *,
+        on_frame: Callable[[FrameResult], None] | None = None,
+        should_stop: Callable[[], bool] | None = None,
+    ) -> VisionExecutionResult:
+        """Run VisionPipeline for `session`, reusing the loaded detector across jobs."""
+        self.load_model()
+
+        set_conf = getattr(self._detector, "set_confidence_threshold", None)
+        if callable(set_conf):
+            set_conf(session.confidence_threshold)
+
+        source = self._build_source(session)
+        pipeline_cfg = PipelineConfig(
+            device=self.device,
+            confidence_threshold=session.confidence_threshold,
+            min_track_frames=self._min_track_frames,
+        )
+        evidence_writer = self._evidence_writer_factory(self._evidence_dir_for_session(session.id))
+        pipeline = VisionPipeline(
+            self._detector,
+            session_id=str(session.id),
+            pipeline_config=pipeline_cfg,
+            evidence_writer=evidence_writer,
+        )
+
+        try:
+            summary = pipeline.run(
+                source,
+                on_frame=on_frame,
+                should_stop=should_stop,
+            )
+        finally:
+            self._release_cuda_cache()
+
+        return VisionExecutionResult(
+            session_id=session.id,
+            source_type=summary.source_type.value,
+            frames_processed=summary.total_frames,
+            frames_with_detections=summary.frames_with_detections,
+            total_detections=summary.total_detections,
+            avg_fps=summary.metrics.avg_fps,
+            avg_inference_ms=summary.metrics.avg_inference_ms,
+            avg_total_ms=summary.metrics.avg_total_ms,
+            cancelled=summary.interrupted,
+            device=self.device,
+            events=summary.emitted_events,
+            evidence_root=summary.evidence_root,
+        )
+
+    def close(self) -> None:
+        """Unload model weights and release any GPU/vision resources."""
+        self._detector.close()

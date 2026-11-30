@@ -41,10 +41,17 @@ class YoloRoadDamageDetector(BaseDetector):
         self._pipeline_config = pipeline_config or PipelineConfig()
         self._tracker_config_path = Path(tracker_config_path or DEFAULT_TRACKER_CONFIG)
         self._model_factory = model_factory or _default_yolo_factory
+        self._confidence_threshold: float = self._pipeline_config.confidence_threshold
 
         self._model: Any = None
         self._device: str = "cpu"
         self._model_names: dict[int, str] = {}
+
+    def set_confidence_threshold(self, confidence_threshold: float) -> None:
+        """Update per-run inference confidence threshold without reloading weights."""
+        if not (0.0 < confidence_threshold <= 1.0):
+            raise ValueError("confidence_threshold must be between 0.0 (exclusive) and 1.0.")
+        self._confidence_threshold = float(confidence_threshold)
 
     @property
     def is_loaded(self) -> bool:
@@ -156,7 +163,7 @@ class YoloRoadDamageDetector(BaseDetector):
         model = self._ensure_loaded()
         results = model.predict(
             source=image,
-            conf=self._pipeline_config.confidence_threshold,
+            conf=self._confidence_threshold,
             iou=self._pipeline_config.iou_threshold,
             imgsz=self._pipeline_config.imgsz,
             device=self._device,
@@ -171,7 +178,7 @@ class YoloRoadDamageDetector(BaseDetector):
         model = self._ensure_loaded()
         results = model.track(
             source=image,
-            conf=self._pipeline_config.confidence_threshold,
+            conf=self._confidence_threshold,
             iou=self._pipeline_config.iou_threshold,
             imgsz=self._pipeline_config.imgsz,
             device=self._device,
