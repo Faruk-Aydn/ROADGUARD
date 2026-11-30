@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
+from typing import Any
 
 
 class DamageType(StrEnum):
@@ -13,8 +14,9 @@ class DamageType(StrEnum):
 
 
 class SourceType(StrEnum):
-    """Supported video/camera ingestion modes."""
+    """Supported image, video, and camera ingestion modes."""
 
+    IMAGE = "IMAGE"
     CAMERA = "CAMERA"
     VIDEO = "VIDEO"
     DEMO = "DEMO"
@@ -65,6 +67,20 @@ class FrameMetrics:
 
 
 @dataclass(frozen=True, slots=True)
+class FramePacket:
+    """Single decoded frame with source metadata ready for inference."""
+
+    frame_index: int
+    image: Any
+    source_type: SourceType
+    source_name: str
+    captured_at_utc: datetime
+    video_position_ms: int | None = None
+    latitude: float | None = None
+    longitude: float | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class DamageEvent:
     """Deduplicated road damage event ready to be persisted with evidence."""
 
@@ -80,3 +96,16 @@ class DamageEvent:
     source_type: SourceType
     source_name: str
     video_position_ms: int | None = None
+    latitude: float | None = None
+    longitude: float | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class FrameResult:
+    """Full pipeline output for a single processed frame."""
+
+    packet: FramePacket
+    detections: tuple[TrackedDetection, ...]
+    metrics: FrameMetrics
+    new_events: tuple[DamageEvent, ...]
+    annotated_image: Any = None

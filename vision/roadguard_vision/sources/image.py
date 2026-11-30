@@ -1,0 +1,84 @@
+"""Single image frame source using OpenCV."""
+
+from datetime import UTC, datetime
+from pathlib import Path
+
+import cv2
+
+from roadguard_vision.errors import SourceOpenError
+from roadguard_vision.sources.base import FrameSource
+from roadguard_vision.types import FramePacket, SourceType
+
+
+def _resize_if_needed(
+    frame: cv2.typing.MatLike,
+    target_width: int | None,
+    target_height: int | None,
+) -> cv2.typing.MatLike:
+    if target_width is None or target_height is None:
+        return frame
+    height, width = frame.shape[:2]
+    if width == target_width and height == target_height:
+        return frame
+    return cv2.resize(frame, (target_width, target_height), interpolation=cv2.INTER_AREA)
+
+
+class ImageSource(FrameSource):
+    """Reads a single road image from disk and yields one FramePacket."""
+
+    def __init__(
+        self,
+        path: Path | str,
+        *,
+        target_width: int | None = None,
+        target_height: int | None = None,
+    ) -> None:
+        self._path = Path(path)
+        self._target_width = target_width
+        self._target_height = target_height
+        self._image: cv2.typing.MatLike | None = None
+        self._consumed = False
+        self._is_open = False
+
+    @property
+    def is_open(self) -> bool:
+        return self._is_open
+
+    @property
+    def source_type(self) -> SourceType:
+        return SourceType.IMAGE
+
+    @property
+    def source_name(self) -> str:
+        return self._path.name
+
+    def open(self) -> None:
+        if not self._path.is_file():
+            raise SourceOpenError(f"Görüntü dosyası bulunamadı: {self._path}")
+
+        image = cv2.imread(str(self._path))
+        if image is None or image.size == 0:
+            raise SourceOpenError(f"Görüntü dosyası okunamadı veya bozuk: {self._path}")
+
+        self._image = _resize_if_needed(image, self._target_width, self._target_height)
+        self._consumed = False
+        self._is_open = True
+
+    def read(self) -> FramePacket | None:
+        if not self._is_open:
+            raise SourceOpenError("Görüntü kaynağı açılmadan okunamaz.")
+        if self._consumed or self._image is None:
+            return None
+
+        self._consumed = True
+        return FramePacket(
+            frame_index=0,
+            image=self._image,
+            source_type=SourceType.IMAGE,
+            source_name=self.source_name,
+            captured_at_utc=datetime.now(UTC),
+        )
+
+    def close(self) -> None:
+        self._image = None
+        self._is_open = False

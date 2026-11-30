@@ -1,11 +1,13 @@
-"""Configuration schemas and model class validation for RoadGuard vision."""
+"""Configuration schemas, device resolution, and model class validation."""
 
+import hashlib
 from pathlib import Path
 from typing import Literal
 
 import yaml
 from pydantic import BaseModel, Field, model_validator
 
+from roadguard_vision.errors import DeviceUnavailableError
 from roadguard_vision.types import DamageType
 
 REQUIRED_RDD_CODES = frozenset({"D00", "D10", "D20", "D40"})
@@ -63,12 +65,51 @@ class ModelClassesConfig(BaseModel):
 class PipelineConfig(BaseModel):
     """Runtime parameters for the vision detection and tracking pipeline."""
 
+    device: Literal["auto", "cuda", "cpu"] = "auto"
     confidence_threshold: float = Field(default=0.35, ge=0.05, le=0.95)
     iou_threshold: float = Field(default=0.45, ge=0.1, le=0.95)
     min_track_frames: int = Field(default=3, ge=1, le=30)
     target_width: int = Field(default=1280, ge=320)
     target_height: int = Field(default=720, ge=240)
     imgsz: int = Field(default=640, ge=160)
+
+
+def resolve_device(requested: str = "auto", *, cuda_available: bool | None = None) -> str:
+    """Resolve compute device string (`cuda:0` or `cpu`) with controlled fallback."""
+    mode = requested.strip().lower()
+    if mode not in {"auto", "cuda", "cpu"}:
+        raise ValueError(f"Unsupported device option '{requested}'. Use 'auto', 'cuda', or 'cpu'.")
+
+    if mode == "cpu":
+        return "cpu"
+
+    if cuda_available is None:
+        try:
+            import torch
+
+            has_cuda = bool(torch.cuda.is_available())
+        except ImportError:
+            has_cuda = False
+    else:
+        has_cuda = cuda_available
+
+    if mode == "cuda":
+        if not has_cuda:
+            raise DeviceUnavailableError(
+                "CUDA cihazı istendi ancak bu ortamda kullanılabilir NVIDIA CUDA aygıtı bulunamadı."
+            )
+        return "cuda:0"
+
+    return "cuda:0" if has_cuda else "cpu"
+
+
+def compute_file_sha256(path: Path, chunk_size: int = 1024 * 1024) -> str:
+    """Compute lowercase hexadecimal SHA256 digest of a file in streaming chunks."""
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        while chunk := handle.read(chunk_size):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def load_model_classes_config(path: Path) -> ModelClassesConfig:
