@@ -10,6 +10,7 @@ import socket
 import threading
 import time
 from collections.abc import Callable, Sequence
+from datetime import UTC, datetime
 from uuid import uuid4
 
 from roadguard_vision.config import ModelClassMismatchError
@@ -20,6 +21,7 @@ from roadguard_vision.errors import (
     SourceOpenError,
 )
 from roadguard_vision.types import FrameResult
+from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -28,8 +30,11 @@ from app.core.errors import AppError
 from app.core.logging import configure_logging
 from app.db.session import create_db_engine, create_session_factory
 from app.models.analysis_session import AnalysisSession
+from app.models.enums import SessionStatus
 from app.models.system_error import SystemErrorLog
+from app.services.detection_persistence import DetectionPersistenceService
 from app.services.job_queue import JobQueueService
+from app.services.priority_service import PriorityService
 from app.services.storage_service import StorageService
 from app.services.vision_adapter import VisionAdapter, VisionExecutionResult
 
@@ -283,29 +288,48 @@ class VisionWorker:
                         status_after,
                     )
                 else:
-                    if self._result_handler is not None:
-                        self._result_handler(finish_db, job, result)
-                    updated = self._job_queue.mark_completed(
-                        finish_db,
-                        job.id,
-                        self._worker_id,
-                        frames_processed=result.frames_processed,
-                        avg_fps=result.avg_fps,
-                        avg_latency_ms=result.avg_inference_ms,
-                    )
-                    if not updated:
+                    locked_job = finish_db.execute(
+                        select(AnalysisSession)
+                        .where(
+                            AnalysisSession.id == job.id,
+                            AnalysisSession.status == SessionStatus.PROCESSING.value,
+                            AnalysisSession.locked_by == self._worker_id,
+                        )
+                        .with_for_update()
+                    ).scalar_one_or_none()
+
+                    if locked_job is None:
+                        ownership_lost = True
+                        finish_db.rollback()
                         logger.warning(
-                            "Skipped mark_completed for session_id=%s; ownership changed.",
+                            "Skipped persistence and mark_completed for session_id=%s; "
+                            "ownership lost before commit.",
                             job.id,
                         )
-                    else:
-                        logger.info(
-                            "Session completed session_id=%s frames=%d events=%d fps=%.2f",
-                            job.id,
-                            result.frames_processed,
-                            len(result.events),
-                            result.avg_fps,
-                        )
+                        return True
+
+                    if self._result_handler is not None:
+                        self._result_handler(finish_db, locked_job, result)
+
+                    now_utc = datetime.now(UTC)
+                    locked_job.status = SessionStatus.COMPLETED.value
+                    locked_job.frames_processed = result.frames_processed
+                    locked_job.avg_fps = result.avg_fps
+                    locked_job.avg_latency_ms = result.avg_inference_ms
+                    locked_job.error_message = None
+                    locked_job.locked_by = None
+                    locked_job.locked_at = None
+                    locked_job.heartbeat_at = now_utc
+                    locked_job.ended_at = now_utc
+                    finish_db.commit()
+
+                    logger.info(
+                        "Session completed session_id=%s frames=%d events=%d fps=%.2f",
+                        job.id,
+                        result.frames_processed,
+                        len(result.events),
+                        result.avg_fps,
+                    )
         except Exception as exc:
             error_summary = f"{type(exc).__name__}: {exc}"
             logger.exception("Job execution failed for session_id=%s: %s", job.id, error_summary)
@@ -394,6 +418,16 @@ def _build_worker_from_settings(
         device=settings.vision_device,
         min_track_frames=settings.vision_min_track_frames,
     )
+    priority_service = PriorityService.from_yaml(settings.resolved_priority_config_path)
+    persistence_service = DetectionPersistenceService(storage, priority_service)
+
+    def _persist_results(
+        db: Session,
+        session: AnalysisSession,
+        result: VisionExecutionResult,
+    ) -> None:
+        persistence_service.persist_execution_result(db, session, result, commit=False)
+
     worker = VisionWorker(
         session_factory,
         JobQueueService(),
@@ -403,6 +437,7 @@ def _build_worker_from_settings(
         heartbeat_every_n_frames=settings.worker_heartbeat_every_n_frames,
         stale_lock_seconds=settings.worker_stale_lock_seconds,
         stale_check_interval_seconds=settings.worker_stale_check_interval_seconds,
+        result_handler=_persist_results,
     )
     return worker, engine.dispose
 

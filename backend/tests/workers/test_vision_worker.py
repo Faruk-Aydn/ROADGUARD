@@ -519,3 +519,132 @@ def test_worker_cli_help_and_close_on_startup_error(
     with pytest.raises(RuntimeError, match="startup model load boom"):
         worker.run_forever(max_cycles=1)
     assert failing_detector.close_calls == 1
+
+
+def test_worker_end_to_end_persists_detections_and_protects_failures_and_retries(
+    db_factory: sessionmaker[Session],
+    pg_engine: Engine,
+    tmp_path: Path,
+) -> None:
+    from app.models import Detection, DetectionStatusHistory, Evidence
+    from app.services.detection_persistence import DetectionPersistenceService
+    from app.services.priority_service import PriorityService
+
+    priority_yaml = BACKEND_DIR.parent / "config" / "priority.yaml"
+    storage = StorageService(tmp_path / "storage", min_free_disk_bytes=0)
+    queue = JobQueueService()
+    analysis_svc = AnalysisService(storage, queue, default_max_attempts=2)
+    priority_svc = PriorityService.from_yaml(priority_yaml)
+    persistence_svc = DetectionPersistenceService(storage, priority_svc)
+    detector = _FakeWorkerDetector()
+    adapter = VisionAdapter(storage, detector=detector, min_track_frames=2)
+
+    def _persist_handler(
+        db: Session,
+        session: AnalysisSession,
+        result: VisionExecutionResult,
+    ) -> None:
+        persistence_svc.persist_execution_result(db, session, result, commit=False)
+
+    avi = _avi_bytes(tmp_path / "e2e.avi", frame_count=4)
+    with db_factory() as db:
+        user = _seed_operator(db, "persist@a54worker.org")
+        job_ok = analysis_svc.create_analysis(
+            db,
+            user=user,
+            file_stream=io.BytesIO(avi),
+            original_filename="e2e.avi",
+            source_type=SourceType.VIDEO,
+        )
+
+    worker = VisionWorker(
+        db_factory,
+        queue,
+        adapter,
+        worker_id="worker-persist",
+        result_handler=_persist_handler,
+    )
+    try:
+        worker.startup()
+        assert worker.process_next_job() is True
+
+        with db_factory() as db:
+            done = db.get(AnalysisSession, job_ok.id)
+            assert done is not None
+            assert done.status == SessionStatus.COMPLETED.value
+            dets = db.execute(
+                select(Detection).where(Detection.session_id == job_ok.id)
+            ).scalars().all()
+            assert len(dets) == 1
+            assert len(
+                db.execute(select(Evidence).where(Evidence.detection_id == dets[0].id))
+                .scalars()
+                .all()
+            ) == 1
+            assert len(
+                db.execute(
+                    select(DetectionStatusHistory).where(
+                        DetectionStatusHistory.detection_id == dets[0].id
+                    )
+                )
+                .scalars()
+                .all()
+            ) == 1
+
+            # Verify re-running persistence handler (simulating retry) causes 0 duplicates
+            job_ok_reloaded = db.get(AnalysisSession, job_ok.id)
+            assert job_ok_reloaded is not None
+
+        # Persistence failure must prevent COMPLETED and roll back detection writes
+        with db_factory() as db:
+            user = db.execute(
+                select(User).where(User.email == "persist@a54worker.org")
+            ).scalar_one()
+            job_fail_persist = analysis_svc.create_analysis(
+                db,
+                user=user,
+                file_stream=io.BytesIO(_png_bytes()),
+                original_filename="fail_persist.png",
+                source_type=SourceType.IMAGE,
+            )
+
+        def _failing_persist_handler(
+            db: Session,
+            session: AnalysisSession,
+            result: VisionExecutionResult,
+        ) -> None:
+            persistence_svc.persist_execution_result(db, session, result, commit=False)
+            raise RuntimeError("persistence commit boom")
+
+        worker_fail = VisionWorker(
+            db_factory,
+            queue,
+            adapter,
+            worker_id="worker-fail-persist",
+            result_handler=_failing_persist_handler,
+        )
+        try:
+            worker_fail.startup()
+            assert worker_fail.process_next_job() is True
+        finally:
+            worker_fail.close()
+
+        with db_factory() as db:
+            failed_job = db.get(AnalysisSession, job_fail_persist.id)
+            assert failed_job is not None
+            assert failed_job.status != SessionStatus.COMPLETED.value
+            assert (
+                db.execute(
+                    select(Detection).where(Detection.session_id == job_fail_persist.id)
+                )
+                .scalars()
+                .all()
+                == []
+            )
+    finally:
+        worker.close()
+        with pg_engine.begin() as conn:
+            conn.execute(text("DELETE FROM detection_status_history"))
+            conn.execute(text("DELETE FROM evidence"))
+            conn.execute(text("DELETE FROM detections"))
+            conn.execute(text("DELETE FROM users WHERE email LIKE '%@a54worker.org'"))

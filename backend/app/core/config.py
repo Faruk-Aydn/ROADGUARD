@@ -39,6 +39,7 @@ class Settings(BaseSettings):
     max_pending_jobs_per_user: int = 5
     worker_stale_lock_seconds: int = 120
     default_max_job_attempts: int = 3
+    priority_config_path: str = "./config/priority.yaml"
     model_weights_path: str = "./models/weights/rdd2022-yolov8s.pt"
     model_classes_config_path: str = "./vision/configs/model_classes.yaml"
     vision_device: str = "auto"
@@ -103,6 +104,11 @@ class Settings(BaseSettings):
     def resolved_model_classes_config_path(self) -> Path:
         """Resolve model class mapping YAML path relative to the repository root."""
         return self._resolve_repo_path(self.model_classes_config_path)
+
+    @property
+    def resolved_priority_config_path(self) -> Path:
+        """Resolve priority scoring YAML path relative to the repository root."""
+        return self._resolve_repo_path(self.priority_config_path)
 
     @staticmethod
     def _resolve_repo_path(raw_path: str) -> Path:

@@ -236,6 +236,12 @@ sequenceDiagram
 * Eğer satır zaten varsa `returning` boş döner; böylece ilişkili `evidence` ve ilk `detection_status_history` (`PENDING`) kaydı da ikinci kez açılmaz.
 * `EvidenceWriter` mevcut deterministik dosya adlandırmasıyla aynı olay yeniden yazılmak istendiğinde atomik geçici dosya (`os.replace`) kullanır ve önceki başarılı JPEG dosyalarını bozmaz.
 
+### 5.5 A5.4 Transaction Sınırları ve Kanıt Dosyası Temizliği
+
+* **Tek Atomik Tamamlama Transaction'ı:** `VisionWorker`, çıkarım tamamlandığında kısa bir transaction açarak `analysis_sessions` satırını `WHERE id = :id AND status = 'PROCESSING' AND locked_by = :worker_id FOR UPDATE` ile yeniden doğrular; sahiplik korunuyorsa `DetectionPersistenceService.persist_execution_result(..., commit=False)` ile `detections` (`ON CONFLICT DO NOTHING`), `evidence` ve ilk `detection_status_history` (`changed_by = NULL`, `new_status = 'PENDING'`) satırlarını yazar ve aynı transaction içinde oturumu `COMPLETED` durumuna geçirip tek `commit()` ile kalıcılaştırır.
+* **Kısmi Kayıt ve `COMPLETED` Koruması:** Persistence veya commit adımı hata verirse `rollback()` çalışır; hiçbir kısmi `detection`, `evidence` veya `status_history` satırı kalmaz ve oturum `COMPLETED` olmaz (retry / `FAILED` akışına yönlendirilir).
+* **Referans Kontrollü Dosya Temizliği:** Veritabanı rollback'i sonrasında `cleanup_unreferenced_files()` yeni oluşturulan aday dosyaları silmeden önce `evidence` tablosunda herhangi bir kayıt tarafından hâlâ referans edilip edilmediklerini sorgular; başka bir oturum veya önceki başarılı bir kayıt tarafından kullanılan dosyalar asla silinmez.
+
 ---
 
 ## 6. Dosya Yükleme ve Kanıt Güvenliği
