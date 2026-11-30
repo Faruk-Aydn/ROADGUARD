@@ -1,0 +1,48 @@
+/* RoadGuard Design System Tokens (PRD §8.2–8.4 & UI/UX Instructions §2–3) */
+
+:root {
+  /* Core Palette */
+  --rg-navy: #14243a;
+  --rg-navy-hover: #1d3554;
+  --rg-blue: #2563eb;
+  --rg-blue-light: #eff6ff;
+  --rg-teal: #0d9488;
+  --rg-bg: #f4f6fa;
+  --rg-surface: #ffffff;
+  --rg-text-primary: #172033;
+  --rg-text-secondary: #64748b;
+  --rg-border: #e2e8f0;
+
+  /* Priority & Maintenance Status Colors */
+  --rg-priority-critical: #dc2626;
+  --rg-priority-high: #ea580c;
+  --rg-priority-medium: #d97706;
+  --rg-priority-low: #16a34a;
+
+  --rg-status-pending: #2563eb;
+  --rg-status-planned: #7c3aed;
+  --rg-status-completed: #16a34a;
+  --rg-status-invalid: #64748b;
+
+  /* Layout Dimensions */
+  --rg-sidebar-width: 250px;
+  --rg-sidebar-collapsed-width: 76px;
+  --rg-header-height: 64px;
+  --rg-content-padding-x: 28px;
+  --rg-card-radius: 12px;
+  --rg-card-padding: 20px;
+}
+
+@theme {
+  --color-navy: var(--rg-navy);
+  --color-navy-hover: var(--rg-navy-hover);
+  --color-primary: var(--rg-blue);
+  --color-primary-light: var(--rg-blue-light);
+  --color-teal: var(--rg-teal);
+  --color-canvas: var(--rg-bg);
+  --color-surface: var(--rg-surface);
+  --color-ink: var(--rg-text-primary);
+  --color-ink-muted: var(--rg-text-secondary);
+  --color-line: var(--rg-border);
+  --font-sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}

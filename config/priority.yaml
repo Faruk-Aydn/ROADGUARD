@@ -1,0 +1,42 @@
+# RoadGuard — Merkezi Bakım Önceliği Yapılandırması
+#
+# ÖNEMLİ: Bu yapılandırma ile üretilen öncelik puanı açıklanabilir bir
+# KARAR DESTEK SKORUDUR; mühendislik değerlendirmesi, saha incelemesi
+# veya güvenlik sertifikası yerine geçmez.
+#
+# Eksik veri durumunda yalnızca verisi mevcut bileşenler kullanılır ve
+# ağırlıklar mevcut bileşenler toplamına göre normalize edilir.
+# Güven skoru (confidence) öncelik puanına KATILMAZ.
+
+version: 1
+
+weights:
+  severity: 0.35
+  size: 0.25
+  recurrence: 0.20
+  location: 0.20
+
+# Ham sınıf adına göre başlangıç şiddet puanları [0.0 - 1.0].
+# Saha/uzman değerlendirmesiyle kalibre edilebilir.
+severity_by_class:
+  pothole: 0.90
+  alligator_crack: 0.70
+  longitudinal_crack: 0.50
+  transverse_crack: 0.50
+
+size:
+  # Bounding box alanı / kare alanı oranı bu eşiğe ulaştığında boyut puanı 1.0 olur.
+  area_ratio_cap: 0.05
+
+recurrence:
+  # Yalnızca tespitin geçerli GPS koordinatı varsa hesaplanır.
+  radius_m: 15
+  window_days: 90
+  count_cap: 5
+
+# Puan eşikleri [0 - 100] (büyükten küçüğe)
+levels:
+  CRITICAL: 80
+  HIGH: 60
+  MEDIUM: 40
+  LOW: 0

@@ -1,0 +1,28 @@
+# RoadGuard — Model Sınıf Eşleme ve Doğrulama Yapılandırması
+#
+# NOT: Aşağıdaki sınıf sırası ve SHA256 alanı A1 iskeletidir.
+# A5 aşamasında indirilen ağırlık dosyasından (model.names) gerçek indeks sırası
+# ve SHA256 değeri otomatik okunup bu dosyaya işlenecektir.
+
+model_id: dronefreak/rdd2022-yolov8s
+weights_sha256: null
+
+expected_classes:
+  - longitudinal_crack
+  - transverse_crack
+  - alligator_crack
+  - pothole
+
+mapping:
+  longitudinal_crack:
+    damage_type: CRACK
+    rdd_code: D00
+  transverse_crack:
+    damage_type: CRACK
+    rdd_code: D10
+  alligator_crack:
+    damage_type: CRACK
+    rdd_code: D20
+  pothole:
+    damage_type: POTHOLE
+    rdd_code: D40

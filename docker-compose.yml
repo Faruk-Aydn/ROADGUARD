@@ -1,0 +1,45 @@
+name: roadguard
+
+# Only PostgreSQL runs in Docker. The backend and vision pipeline run natively,
+# because webcams cannot be passed into Docker containers on Windows.
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-roadguard}
+      POSTGRES_USER: ${POSTGRES_USER:-roadguard}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - roadguard_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Disposable test database: separate container, separate credentials,
+  # data kept in memory (tmpfs) and destroyed when the container stops.
+  # Start with: docker compose --profile test up -d db-test
+  db-test:
+    image: postgres:16-alpine
+    profiles: ["test"]
+    environment:
+      POSTGRES_DB: roadguard_test
+      POSTGRES_USER: roadguard_test
+      POSTGRES_PASSWORD: ${POSTGRES_TEST_PASSWORD:-roadguard_test}
+    ports:
+      - "127.0.0.1:${POSTGRES_TEST_PORT:-5433}:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U roadguard_test -d roadguard_test"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  roadguard_pgdata:

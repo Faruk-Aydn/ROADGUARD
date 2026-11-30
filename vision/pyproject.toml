@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "roadguard-vision"
+version = "0.1.0"
+description = "RoadGuard independent computer vision and tracking package"
+requires-python = ">=3.11"
+dependencies = [
+    "pydantic>=2.9.0,<3.0.0",
+    "pyyaml>=6.0.2,<7.0.0",
+]
+
+[project.optional-dependencies]
+inference = [
+    "ultralytics>=8.3.0,<9.0.0",
+    "opencv-python>=4.10.0,<5.0.0",
+    "numpy>=1.26.0,<3.0.0",
+    "lap>=0.5.12,<1.0.0",
+]
+dev = [
+    "pytest>=8.3.0,<9.0.0",
+    "ruff>=0.8.0,<1.0.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["roadguard_vision*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --import-mode=importlib"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W", "B", "UP"]

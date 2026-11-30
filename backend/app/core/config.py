@@ -1,0 +1,69 @@
+"""Application settings loaded from environment variables and root .env."""
+
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic import model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy.engine import URL
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+
+
+class Settings(BaseSettings):
+    """Central configuration for the RoadGuard backend."""
+
+    model_config = SettingsConfigDict(
+        env_file=REPO_ROOT / ".env",
+        env_file_encoding="utf-8-sig",
+        extra="ignore",
+    )
+
+    app_name: str = "roadguard-backend"
+    app_version: str = "0.1.0"
+    environment: str = "development"
+    postgres_host: str = "127.0.0.1"
+    postgres_port: int = 5432
+    postgres_db: str = "roadguard"
+    postgres_user: str = "roadguard"
+    postgres_password: str | None = None
+    database_url: str = ""
+    test_database_url: str | None = None
+    cors_origins: str = "http://localhost:5173"
+    log_level: str = "INFO"
+    storage_root: str = "./storage"
+
+    @model_validator(mode="after")
+    def resolve_database_url(self) -> "Settings":
+        """Build database_url from POSTGRES_* settings when DATABASE_URL is omitted."""
+        if not self.database_url.strip():
+            self.database_url = URL.create(
+                drivername="postgresql+psycopg",
+                username=self.postgres_user,
+                password=self.postgres_password or "change-me",
+                host=self.postgres_host,
+                port=self.postgres_port,
+                database=self.postgres_db,
+            ).render_as_string(hide_password=False)
+        else:
+            self.database_url = self.database_url.strip()
+        return self
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        """Return non-empty CORS origins parsed from comma-separated string."""
+        return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+
+    @property
+    def resolved_storage_root(self) -> Path:
+        """Resolve storage root path relative to the repository root."""
+        path = Path(self.storage_root)
+        if path.is_absolute():
+            return path
+        return (REPO_ROOT / path).resolve()
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    """Return cached application settings instance."""
+    return Settings()
