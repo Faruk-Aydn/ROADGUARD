@@ -8,6 +8,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import URL
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
+_DEV_DEFAULT_JWT_SECRET = "dev-only-insecure-secret-change-in-production-32b"
 
 
 class Settings(BaseSettings):
@@ -33,9 +34,19 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     storage_root: str = "./storage"
 
+    jwt_secret_key: str = _DEV_DEFAULT_JWT_SECRET
+    jwt_algorithm: str = "HS256"
+    jwt_expire_minutes: int = 480
+    auth_cookie_name: str = "roadguard_session"
+    auth_cookie_secure: bool = False
+
+    seed_admin_email: str = "admin@roadguard.org"
+    seed_admin_name: str = "Sistem Yöneticisi"
+    seed_admin_password: str | None = None
+
     @model_validator(mode="after")
-    def resolve_database_url(self) -> "Settings":
-        """Build database_url from POSTGRES_* settings when DATABASE_URL is omitted."""
+    def validate_and_resolve(self) -> "Settings":
+        """Resolve database_url and enforce production JWT secret hygiene."""
         if not self.database_url.strip():
             self.database_url = URL.create(
                 drivername="postgresql+psycopg",
@@ -47,6 +58,15 @@ class Settings(BaseSettings):
             ).render_as_string(hide_password=False)
         else:
             self.database_url = self.database_url.strip()
+
+        if self.environment.strip().lower() == "production":
+            if (
+                self.jwt_secret_key == _DEV_DEFAULT_JWT_SECRET
+                or len(self.jwt_secret_key.strip()) < 32
+            ):
+                raise ValueError(
+                    "JWT_SECRET_KEY must be set to at least 32 characters in production."
+                )
         return self
 
     @property
