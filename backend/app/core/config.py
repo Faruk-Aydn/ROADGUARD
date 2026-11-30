@@ -30,7 +30,7 @@ class Settings(BaseSettings):
     postgres_password: str | None = None
     database_url: str = ""
     test_database_url: str | None = None
-    cors_origins: str = "http://localhost:5173"
+    cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
     log_level: str = "INFO"
     storage_root: str = "./storage"
 
@@ -39,6 +39,8 @@ class Settings(BaseSettings):
     jwt_expire_minutes: int = 480
     auth_cookie_name: str = "roadguard_session"
     auth_cookie_secure: bool = False
+    csrf_cookie_name: str = "roadguard_csrf"
+    csrf_header_name: str = "X-CSRF-Token"
 
     seed_admin_email: str = "admin@roadguard.org"
     seed_admin_name: str = "Sistem Yöneticisi"

@@ -95,13 +95,26 @@ def test_login_me_and_logout_lifecycle(test_settings: Settings) -> None:
         )
         assert login_resp.status_code == 200
         assert login_resp.json()["role"] == "ADMIN"
-        assert "httponly" in login_resp.headers.get("set-cookie", "").lower()
+        set_cookies = login_resp.headers.get_list("set-cookie")
+        session_cookie_hdr = next(c for c in set_cookies if "roadguard_session=" in c)
+        csrf_cookie_hdr = next(c for c in set_cookies if "roadguard_csrf=" in c)
+        assert "httponly" in session_cookie_hdr.lower()
+        assert "httponly" not in csrf_cookie_hdr.lower()
 
         me_resp = client.get("/api/v1/auth/me")
         assert me_resp.status_code == 200
         assert me_resp.json()["email"] == "admin@roadguard.org"
 
-        logout_resp = client.post("/api/v1/auth/logout")
+        csrf_blocked = client.post("/api/v1/auth/logout")
+        assert csrf_blocked.status_code == 403
+        assert csrf_blocked.json()["error"]["code"] == "CSRF_INVALID"
+
+        csrf_token = client.cookies.get("roadguard_csrf")
+        assert csrf_token
+        logout_resp = client.post(
+            "/api/v1/auth/logout",
+            headers={"X-CSRF-Token": csrf_token},
+        )
         assert logout_resp.status_code == 200
 
         after_logout = client.get("/api/v1/auth/me")

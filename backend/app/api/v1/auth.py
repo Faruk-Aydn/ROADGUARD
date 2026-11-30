@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, get_db, get_settings_dep
 from app.core.config import Settings
+from app.core.csrf import generate_csrf_token
 from app.core.errors import AppError
 from app.core.security import create_access_token, verify_password
 from app.models.user import User
@@ -42,13 +43,24 @@ def login(
         )
 
     token = create_access_token(user.id, user.role, settings)
+    csrf_token = generate_csrf_token()
+    max_age = settings.jwt_expire_minutes * 60
     response.set_cookie(
         key=settings.auth_cookie_name,
         value=token,
         httponly=True,
         samesite="lax",
         secure=settings.auth_cookie_secure,
-        max_age=settings.jwt_expire_minutes * 60,
+        max_age=max_age,
+        path="/",
+    )
+    response.set_cookie(
+        key=settings.csrf_cookie_name,
+        value=csrf_token,
+        httponly=False,
+        samesite="lax",
+        secure=settings.auth_cookie_secure,
+        max_age=max_age,
         path="/",
     )
     return UserPublic.model_validate(user)
@@ -59,8 +71,9 @@ def logout(
     response: Response,
     settings: Annotated[Settings, Depends(get_settings_dep)],
 ) -> AuthMessageResponse:
-    """Clear the httpOnly session cookie."""
+    """Clear both the httpOnly session cookie and CSRF token cookie."""
     response.delete_cookie(key=settings.auth_cookie_name, path="/")
+    response.delete_cookie(key=settings.csrf_cookie_name, path="/")
     return AuthMessageResponse(message="Oturum kapatıldı.")
 
 
