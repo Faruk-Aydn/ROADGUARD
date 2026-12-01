@@ -1,0 +1,1186 @@
+{
+  "generated_at_utc": "2026-12-01T16:24:08.995270+00:00",
+  "stage": "A6.2.1",
+  "status": "audited",
+  "split_naming": {
+    "train": "Model ağırlık eğitimi (%70)",
+    "validation": "Hiperparametre ve confidence eşiği seçimi (%15)",
+    "internal_test": "Kamuya açık etiketli train havuzundan ayrılmış iç test (%15); resmî RDD2022 test kümesi DEĞİLDİR."
+  },
+  "integrity_controls": {
+    "sha256_exact_dedup": true,
+    "perceptual_hash": {
+      "algorithm": "dhash_64",
+      "enabled": true,
+      "hamming_threshold": 6,
+      "auto_delete": false,
+      "policy": "Benzer görseller otomatik silinmez; manuel inceleme adayı olarak raporlanır."
+    },
+    "capture_group_isolation": {
+      "supported_sources": [
+        "xml_metadata",
+        "subdirectory",
+        "filename_prefix"
+      ],
+      "fallback_when_absent": "Tekil SHA256 birim bölünmesi + SHA256/dHash sızıntı raporu."
+    },
+    "unmapped_class_policy": {
+      "default": "exclude",
+      "supported_modes": [
+        "drop_labels",
+        "exclude"
+      ],
+      "mapping": {
+        "D00": 0,
+        "D10": 1,
+        "D20": 2,
+        "D40": 3
+      },
+      "target_classes": {
+        "0": "longitudinal_crack",
+        "1": "transverse_crack",
+        "2": "alligator_crack",
+        "3": "pothole"
+      }
+    }
+  },
+  "dataset_audit": {
+    "data_yaml_path": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\data.yaml",
+    "dataset_root": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo",
+    "class_names": {
+      "0": "longitudinal_crack",
+      "1": "transverse_crack",
+      "2": "alligator_crack",
+      "3": "pothole"
+    },
+    "splits": [
+      {
+        "split": "train",
+        "image_count": 21662,
+        "label_file_count": 21662,
+        "missing_label_files": 0,
+        "empty_label_files": 8207,
+        "corrupt_label_lines": 0,
+        "total_boxes": 32004,
+        "per_class": [
+          {
+            "class_id": 0,
+            "class_name": "longitudinal_crack",
+            "image_count": 8229,
+            "box_count": 16483
+          },
+          {
+            "class_id": 1,
+            "class_name": "transverse_crack",
+            "image_count": 4494,
+            "box_count": 6794
+          },
+          {
+            "class_id": 2,
+            "class_name": "alligator_crack",
+            "image_count": 4081,
+            "box_count": 5058
+          },
+          {
+            "class_id": 3,
+            "class_name": "pothole",
+            "image_count": 2015,
+            "box_count": 3669
+          }
+        ],
+        "sample_issues": [],
+        "corrupt_images": 0,
+        "duplicate_images_within_split": 0
+      },
+      {
+        "split": "val",
+        "image_count": 4641,
+        "label_file_count": 4641,
+        "missing_label_files": 0,
+        "empty_label_files": 1759,
+        "corrupt_label_lines": 0,
+        "total_boxes": 6931,
+        "per_class": [
+          {
+            "class_id": 0,
+            "class_name": "longitudinal_crack",
+            "image_count": 1793,
+            "box_count": 3590
+          },
+          {
+            "class_id": 1,
+            "class_name": "transverse_crack",
+            "image_count": 966,
+            "box_count": 1465
+          },
+          {
+            "class_id": 2,
+            "class_name": "alligator_crack",
+            "image_count": 866,
+            "box_count": 1064
+          },
+          {
+            "class_id": 3,
+            "class_name": "pothole",
+            "image_count": 432,
+            "box_count": 812
+          }
+        ],
+        "sample_issues": [],
+        "corrupt_images": 0,
+        "duplicate_images_within_split": 0
+      },
+      {
+        "split": "test",
+        "image_count": 4641,
+        "label_file_count": 4641,
+        "missing_label_files": 0,
+        "empty_label_files": 1758,
+        "corrupt_label_lines": 0,
+        "total_boxes": 6653,
+        "per_class": [
+          {
+            "class_id": 0,
+            "class_name": "longitudinal_crack",
+            "image_count": 1770,
+            "box_count": 3344
+          },
+          {
+            "class_id": 1,
+            "class_name": "transverse_crack",
+            "image_count": 975,
+            "box_count": 1389
+          },
+          {
+            "class_id": 2,
+            "class_name": "alligator_crack",
+            "image_count": 882,
+            "box_count": 1082
+          },
+          {
+            "class_id": 3,
+            "class_name": "pothole",
+            "image_count": 431,
+            "box_count": 838
+          }
+        ],
+        "sample_issues": [],
+        "corrupt_images": 0,
+        "duplicate_images_within_split": 0
+      }
+    ],
+    "total_images": 30944,
+    "total_boxes": 45588,
+    "imbalance_ratio": 4.4,
+    "pothole_box_share": 0.1167,
+    "duplicate_images_across_splits": 0,
+    "leaked_pairs": [],
+    "total_corrupt_images": 0,
+    "duplicate_images_within_splits": 0,
+    "roadguard_class_match": true,
+    "class_mismatch_details": [],
+    "phash_threshold": 6,
+    "near_duplicate_candidates_across_splits": 3956,
+    "near_duplicate_candidates": [
+      {
+        "split_a": "train",
+        "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000032.jpg",
+        "split_b": "val",
+        "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_001809.jpg",
+        "hamming_distance": 1,
+        "hash_algorithm": "dhash_64"
+      },
+      {
+        "split_a": "train",
+        "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000034.jpg",
+        "split_b": "val",
+        "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_000645.jpg",
+        "hamming_distance": 6,
+        "hash_algorithm": "dhash_64"
+      },
+      {
+        "split_a": "train",
+        "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000034.jpg",
+        "split_b": "val",
+        "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_001384.jpg",
+        "hamming_distance": 6,
+        "hash_algorithm": "dhash_64"
+      },
+      {
+        "split_a": "train",
+        "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000034.jpg",
+        "split_b": "val",
+        "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_001599.jpg",
+        "hamming_distance": 6,
+        "hash_algorithm": "dhash_64"
+      },
+      {
+        "split_a": "train",
+        "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000034.jpg",
+        "split_b": "val",
+        "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_001766.jpg",
+        "hamming_distance": 5,
+        "hash_algorithm": "dhash_64"
+      },
+      {
+        "split_a": "train",
+        "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000034.jpg",
+        "split_b": "val",
+        "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_002178.jpg",
+        "hamming_distance": 5,
+        "hash_algorithm": "dhash_64"
+      },
+      {
+        "split_a": "train",
+        "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000040.jpg",
+        "split_b": "val",
+        "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_000645.jpg",
+        "hamming_distance": 1,
+        "hash_algorithm": "dhash_64"
+      },
+      {
+        "split_a": "train",
+        "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000040.jpg",
+        "split_b": "val",
+        "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_001384.jpg",
+        "hamming_distance": 1,
+        "hash_algorithm": "dhash_64"
+      },
+      {
+        "split_a": "train",
+        "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000040.jpg",
+        "split_b": "val",
+        "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_001599.jpg",
+        "hamming_distance": 1,
+        "hash_algorithm": "dhash_64"
+      },
+      {
+        "split_a": "train",
+        "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000040.jpg",
+        "split_b": "val",
+        "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_001766.jpg",
+        "hamming_distance": 0,
+        "hash_algorithm": "dhash_64"
+      },
+      {
+        "split_a": "train",
+        "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000040.jpg",
+        "split_b": "val",
+        "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_002178.jpg",
+        "hamming_distance": 0,
+        "hash_algorithm": "dhash_64"
+      },
+      {
+        "split_a": "train",
+        "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000047.jpg",
+        "split_b": "val",
+        "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_000645.jpg",
+        "hamming_distance": 1,
+        "hash_algorithm": "dhash_64"
+      },
+      {
+        "split_a": "train",
+        "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000047.jpg",
+        "split_b": "val",
+        "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_001384.jpg",
+        "hamming_distance": 1,
+        "hash_algorithm": "dhash_64"
+      },
+      {
+        "split_a": "train",
+        "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000047.jpg",
+        "split_b": "val",
+        "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_001599.jpg",
+        "hamming_distance": 1,
+        "hash_algorithm": "dhash_64"
+      },
+      {
+        "split_a": "train",
+        "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000047.jpg",
+        "split_b": "val",
+        "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_001766.jpg",
+        "hamming_distance": 0,
+        "hash_algorithm": "dhash_64"
+      },
+      {
+        "split_a": "train",
+        "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000047.jpg",
+        "split_b": "val",
+        "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_002178.jpg",
+        "hamming_distance": 0,
+        "hash_algorithm": "dhash_64"
+      },
+      {
+        "split_a": "train",
+        "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000062.jpg",
+        "split_b": "val",
+        "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_001405.jpg",
+        "hamming_distance": 4,
+        "hash_algorithm": "dhash_64"
+      },
+      {
+        "split_a": "train",
+        "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000062.jpg",
+        "split_b": "val",
+        "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_001773.jpg",
+        "hamming_distance": 3,
+        "hash_algorithm": "dhash_64"
+      },
+      {
+        "split_a": "train",
+        "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000066.jpg",
+        "split_b": "val",
+        "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_000645.jpg",
+        "hamming_distance": 1,
+        "hash_algorithm": "dhash_64"
+      },
+      {
+        "split_a": "train",
+        "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000066.jpg",
+        "split_b": "val",
+        "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_001384.jpg",
+        "hamming_distance": 1,
+        "hash_algorithm": "dhash_64"
+      },
+      {
+        "split_a": "train",
+        "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000066.jpg",
+        "split_b": "val",
+        "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_001599.jpg",
+        "hamming_distance": 1,
+        "hash_algorithm": "dhash_64"
+      },
+      {
+        "split_a": "train",
+        "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000066.jpg",
+        "split_b": "val",
+        "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_001766.jpg",
+        "hamming_distance": 0,
+        "hash_algorithm": "dhash_64"
+      },
+      {
+        "split_a": "train",
+        "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000066.jpg",
+        "split_b": "val",
+        "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_002178.jpg",
+        "hamming_distance": 0,
+        "hash_algorithm": "dhash_64"
+      },
+      {
+        "split_a": "train",
+        "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000095.jpg",
+        "split_b": "val",
+        "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_000021.jpg",
+        "hamming_distance": 6,
+        "hash_algorithm": "dhash_64"
+      },
+      {
+        "split_a": "train",
+        "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000095.jpg",
+        "split_b": "val",
+        "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_001405.jpg",
+        "hamming_distance": 5,
+        "hash_algorithm": "dhash_64"
+      },
+      {
+        "split_a": "train",
+        "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000095.jpg",
+        "split_b": "val",
+        "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_001773.jpg",
+        "hamming_distance": 6,
+        "hash_algorithm": "dhash_64"
+      },
+      {
+        "split_a": "train",
+        "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000117.jpg",
+        "split_b": "val",
+        "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_000543.jpg",
+        "hamming_distance": 3,
+        "hash_algorithm": "dhash_64"
+      },
+      {
+        "split_a": "train",
+        "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000117.jpg",
+        "split_b": "val",
+        "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_001191.jpg",
+        "hamming_distance": 2,
+        "hash_algorithm": "dhash_64"
+      },
+      {
+        "split_a": "train",
+        "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000117.jpg",
+        "split_b": "val",
+        "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_001935.jpg",
+        "hamming_distance": 4,
+        "hash_algorithm": "dhash_64"
+      },
+      {
+        "split_a": "train",
+        "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000134.jpg",
+        "split_b": "val",
+        "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_001460.jpg",
+        "hamming_distance": 3,
+        "hash_algorithm": "dhash_64"
+      },
+      {
+        "split_a": "train",
+        "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000140.jpg",
+        "split_b": "val",
+        "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_001809.jpg",
+        "hamming_distance": 5,
+        "hash_algorithm": "dhash_64"
+      },
+      {
+        "split_a": "train",
+        "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000143.jpg",
+        "split_b": "val",
+        "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_001349.jpg",
+        "hamming_distance": 5,
+        "hash_algorithm": "dhash_64"
+      },
+      {
+        "split_a": "train",
+        "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000143.jpg",
+        "split_b": "val",
+        "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_001405.jpg",
+        "hamming_distance": 4,
+        "hash_algorithm": "dhash_64"
+      },
+      {
+        "split_a": "train",
+        "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000143.jpg",
+        "split_b": "val",
+        "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_002064.jpg",
+        "hamming_distance": 6,
+        "hash_algorithm": "dhash_64"
+      },
+      {
+        "split_a": "train",
+        "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000144.jpg",
+        "split_b": "val",
+        "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_000645.jpg",
+        "hamming_distance": 2,
+        "hash_algorithm": "dhash_64"
+      },
+      {
+        "split_a": "train",
+        "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000144.jpg",
+        "split_b": "val",
+        "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_001384.jpg",
+        "hamming_distance": 0,
+        "hash_algorithm": "dhash_64"
+      },
+      {
+        "split_a": "train",
+        "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000144.jpg",
+        "split_b": "val",
+        "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_001599.jpg",
+        "hamming_distance": 2,
+        "hash_algorithm": "dhash_64"
+      },
+      {
+        "split_a": "train",
+        "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000144.jpg",
+        "split_b": "val",
+        "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_001766.jpg",
+        "hamming_distance": 1,
+        "hash_algorithm": "dhash_64"
+      },
+      {
+        "split_a": "train",
+        "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000144.jpg",
+        "split_b": "val",
+        "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_002178.jpg",
+        "hamming_distance": 1,
+        "hash_algorithm": "dhash_64"
+      },
+      {
+        "split_a": "train",
+        "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000159.jpg",
+        "split_b": "val",
+        "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_001138.jpg",
+        "hamming_distance": 6,
+        "hash_algorithm": "dhash_64"
+      },
+      {
+        "split_a": "train",
+        "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000166.jpg",
+        "split_b": "val",
+        "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_000313.jpg",
+        "hamming_distance": 4,
+        "hash_algorithm": "dhash_64"
+      },
+      {
+        "split_a": "train",
+        "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000169.jpg",
+        "split_b": "val",
+        "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_001332.jpg",
+        "hamming_distance": 5,
+        "hash_algorithm": "dhash_64"
+      },
+      {
+        "split_a": "train",
+        "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000169.jpg",
+        "split_b": "val",
+        "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_002276.jpg",
+        "hamming_distance": 6,
+        "hash_algorithm": "dhash_64"
+      },
+      {
+        "split_a": "train",
+        "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000173.jpg",
+        "split_b": "val",
+        "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_001399.jpg",
+        "hamming_distance": 5,
+        "hash_algorithm": "dhash_64"
+      },
+      {
+        "split_a": "train",
+        "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000173.jpg",
+        "split_b": "val",
+        "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_MotorBike_000946.jpg",
+        "hamming_distance": 5,
+        "hash_algorithm": "dhash_64"
+      },
+      {
+        "split_a": "train",
+        "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000179.jpg",
+        "split_b": "val",
+        "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_001809.jpg",
+        "hamming_distance": 0,
+        "hash_algorithm": "dhash_64"
+      },
+      {
+        "split_a": "train",
+        "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000183.jpg",
+        "split_b": "val",
+        "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_000274.jpg",
+        "hamming_distance": 6,
+        "hash_algorithm": "dhash_64"
+      },
+      {
+        "split_a": "train",
+        "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000197.jpg",
+        "split_b": "val",
+        "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_000975.jpg",
+        "hamming_distance": 5,
+        "hash_algorithm": "dhash_64"
+      },
+      {
+        "split_a": "train",
+        "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000236.jpg",
+        "split_b": "val",
+        "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_000176.jpg",
+        "hamming_distance": 5,
+        "hash_algorithm": "dhash_64"
+      },
+      {
+        "split_a": "train",
+        "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000236.jpg",
+        "split_b": "val",
+        "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_001185.jpg",
+        "hamming_distance": 4,
+        "hash_algorithm": "dhash_64"
+      }
+    ]
+  },
+  "checked_directories": [
+    "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo"
+  ],
+  "notes": [
+    "Denetim gerçek data.yaml dosyası ve disk üzerindeki görsel/etiket dosyalarıyla çalıştırıldı."
+  ],
+  "preparation_summary": {
+    "generated_at_utc": "2026-12-01T16:17:44.357703+00:00",
+    "source_root": "C:\\RoadGuardData\\RDD2022\\extracted\\RDD2022",
+    "output_root": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo",
+    "data_yaml_path": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\data.yaml",
+    "seed": 42,
+    "ratios": {
+      "train": 0.7,
+      "validation": 0.15,
+      "internal_test": 0.15
+    },
+    "internal_test_note": "`internal_test` split'i kamuya açık etiketli RDD2022 train havuzunun ayrılmış %15'lik parçasıdır; resmî etiketsiz RDD2022 test kümesi DEĞİLDİR ve eğitim/eşik seçiminde kullanılmaz.",
+    "unmapped_policy": "exclude",
+    "class_mapping": {
+      "D00": 0,
+      "D10": 1,
+      "D20": 2,
+      "D40": 3
+    },
+    "roadguard_classes": {
+      "0": "longitudinal_crack",
+      "1": "transverse_crack",
+      "2": "alligator_crack",
+      "3": "pothole"
+    },
+    "prepared_unique_images": 30944,
+    "label_policy_summary": {
+      "supported_only_images": 19220,
+      "clean_background_images": 11724,
+      "mixed_supported_and_unmapped_images": 4546,
+      "unmapped_only_images": 2894
+    },
+    "skipped": {
+      "blind_test_images": 9035,
+      "missing_xml_images": 0,
+      "corrupt_images": 0,
+      "corrupt_xml_files": 0,
+      "duplicate_sha256_images": 1,
+      "excluded_mixed_unmapped_images": 4546,
+      "excluded_unmapped_only_images": 2894,
+      "invalid_boxes": 1
+    },
+    "unmapped_classes_logged": {
+      "Block crack": 3,
+      "D01": 179,
+      "D0w0": 1,
+      "D11": 45,
+      "D43": 793,
+      "D44": 5057,
+      "D50": 3581,
+      "Repair": 1046
+    },
+    "group_splitting": {
+      "group_metadata_detected": false,
+      "group_sources": [],
+      "total_groups": 30944,
+      "multi_image_groups": 0,
+      "cross_split_group_violations": 0,
+      "note": "Kaynak dosya adlarında, alt dizinlerde veya XML metaverisinde güvenilir çekim grubu/sekans bilgisi bulunamadı; görseller tekil birim olarak bölündü ve sızıntı kontrolü SHA256 + dHash ile desteklendi."
+    },
+    "splits": {
+      "train": {
+        "directory": "images/train",
+        "is_official_rdd2022_test": false,
+        "images": 21662,
+        "empty_label_files": 8207,
+        "total_boxes": 32004,
+        "pothole_box_share": 0.1146,
+        "boxes_per_class": {
+          "longitudinal_crack": 16483,
+          "transverse_crack": 6794,
+          "alligator_crack": 5058,
+          "pothole": 3669
+        },
+        "countries": {
+          "China_Drone": 1273,
+          "China_MotorBike": 1228,
+          "Czech": 1981,
+          "India": 4656,
+          "Japan": 3449,
+          "Norway": 5713,
+          "United_States": 3362
+        }
+      },
+      "validation": {
+        "directory": "images/val",
+        "is_official_rdd2022_test": false,
+        "images": 4641,
+        "empty_label_files": 1759,
+        "total_boxes": 6931,
+        "pothole_box_share": 0.1172,
+        "boxes_per_class": {
+          "longitudinal_crack": 3590,
+          "transverse_crack": 1465,
+          "alligator_crack": 1064,
+          "pothole": 812
+        },
+        "countries": {
+          "China_Drone": 273,
+          "China_MotorBike": 264,
+          "Czech": 425,
+          "India": 998,
+          "Japan": 738,
+          "Norway": 1224,
+          "United_States": 719
+        }
+      },
+      "internal_test": {
+        "directory": "images/internal_test",
+        "is_official_rdd2022_test": false,
+        "images": 4641,
+        "empty_label_files": 1758,
+        "total_boxes": 6653,
+        "pothole_box_share": 0.126,
+        "boxes_per_class": {
+          "longitudinal_crack": 3344,
+          "transverse_crack": 1389,
+          "alligator_crack": 1082,
+          "pothole": 838
+        },
+        "countries": {
+          "China_Drone": 273,
+          "China_MotorBike": 262,
+          "Czech": 423,
+          "India": 996,
+          "Japan": 740,
+          "Norway": 1224,
+          "United_States": 723
+        }
+      }
+    },
+    "stratification_diagnostics": {
+      "strategy": "group_aware_country_and_rarest_class_priority",
+      "rare_class_priority_order": [
+        "pothole",
+        "alligator_crack",
+        "transverse_crack",
+        "longitudinal_crack"
+      ],
+      "target_ratios": {
+        "train": 0.7,
+        "validation": 0.15,
+        "internal_test": 0.15
+      },
+      "per_class_distribution_across_splits": {
+        "longitudinal_crack": {
+          "total_boxes": 23417,
+          "actual_ratios": {
+            "train": 0.7039,
+            "validation": 0.1533,
+            "internal_test": 0.1428
+          },
+          "max_deviation_from_target": 0.0072
+        },
+        "transverse_crack": {
+          "total_boxes": 9648,
+          "actual_ratios": {
+            "train": 0.7042,
+            "validation": 0.1518,
+            "internal_test": 0.144
+          },
+          "max_deviation_from_target": 0.006
+        },
+        "alligator_crack": {
+          "total_boxes": 7204,
+          "actual_ratios": {
+            "train": 0.7021,
+            "validation": 0.1477,
+            "internal_test": 0.1502
+          },
+          "max_deviation_from_target": 0.0023
+        },
+        "pothole": {
+          "total_boxes": 5319,
+          "actual_ratios": {
+            "train": 0.6898,
+            "validation": 0.1527,
+            "internal_test": 0.1575
+          },
+          "max_deviation_from_target": 0.0102
+        }
+      },
+      "max_observed_deviation": 0.0102
+    },
+    "post_split_audit": {
+      "roadguard_class_match": true,
+      "sha256_cross_split_leaks": 0,
+      "phash_threshold": 6,
+      "phash_candidates_across_splits": 3956,
+      "phash_candidates": [
+        {
+          "split_a": "train",
+          "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000032.jpg",
+          "split_b": "val",
+          "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_001809.jpg",
+          "hamming_distance": 1,
+          "hash_algorithm": "dhash_64"
+        },
+        {
+          "split_a": "train",
+          "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000034.jpg",
+          "split_b": "val",
+          "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_000645.jpg",
+          "hamming_distance": 6,
+          "hash_algorithm": "dhash_64"
+        },
+        {
+          "split_a": "train",
+          "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000034.jpg",
+          "split_b": "val",
+          "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_001384.jpg",
+          "hamming_distance": 6,
+          "hash_algorithm": "dhash_64"
+        },
+        {
+          "split_a": "train",
+          "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000034.jpg",
+          "split_b": "val",
+          "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_001599.jpg",
+          "hamming_distance": 6,
+          "hash_algorithm": "dhash_64"
+        },
+        {
+          "split_a": "train",
+          "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000034.jpg",
+          "split_b": "val",
+          "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_001766.jpg",
+          "hamming_distance": 5,
+          "hash_algorithm": "dhash_64"
+        },
+        {
+          "split_a": "train",
+          "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000034.jpg",
+          "split_b": "val",
+          "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_002178.jpg",
+          "hamming_distance": 5,
+          "hash_algorithm": "dhash_64"
+        },
+        {
+          "split_a": "train",
+          "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000040.jpg",
+          "split_b": "val",
+          "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_000645.jpg",
+          "hamming_distance": 1,
+          "hash_algorithm": "dhash_64"
+        },
+        {
+          "split_a": "train",
+          "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000040.jpg",
+          "split_b": "val",
+          "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_001384.jpg",
+          "hamming_distance": 1,
+          "hash_algorithm": "dhash_64"
+        },
+        {
+          "split_a": "train",
+          "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000040.jpg",
+          "split_b": "val",
+          "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_001599.jpg",
+          "hamming_distance": 1,
+          "hash_algorithm": "dhash_64"
+        },
+        {
+          "split_a": "train",
+          "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000040.jpg",
+          "split_b": "val",
+          "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_001766.jpg",
+          "hamming_distance": 0,
+          "hash_algorithm": "dhash_64"
+        },
+        {
+          "split_a": "train",
+          "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000040.jpg",
+          "split_b": "val",
+          "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_002178.jpg",
+          "hamming_distance": 0,
+          "hash_algorithm": "dhash_64"
+        },
+        {
+          "split_a": "train",
+          "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000047.jpg",
+          "split_b": "val",
+          "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_000645.jpg",
+          "hamming_distance": 1,
+          "hash_algorithm": "dhash_64"
+        },
+        {
+          "split_a": "train",
+          "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000047.jpg",
+          "split_b": "val",
+          "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_001384.jpg",
+          "hamming_distance": 1,
+          "hash_algorithm": "dhash_64"
+        },
+        {
+          "split_a": "train",
+          "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000047.jpg",
+          "split_b": "val",
+          "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_001599.jpg",
+          "hamming_distance": 1,
+          "hash_algorithm": "dhash_64"
+        },
+        {
+          "split_a": "train",
+          "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000047.jpg",
+          "split_b": "val",
+          "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_001766.jpg",
+          "hamming_distance": 0,
+          "hash_algorithm": "dhash_64"
+        },
+        {
+          "split_a": "train",
+          "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000047.jpg",
+          "split_b": "val",
+          "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_002178.jpg",
+          "hamming_distance": 0,
+          "hash_algorithm": "dhash_64"
+        },
+        {
+          "split_a": "train",
+          "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000062.jpg",
+          "split_b": "val",
+          "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_001405.jpg",
+          "hamming_distance": 4,
+          "hash_algorithm": "dhash_64"
+        },
+        {
+          "split_a": "train",
+          "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000062.jpg",
+          "split_b": "val",
+          "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_001773.jpg",
+          "hamming_distance": 3,
+          "hash_algorithm": "dhash_64"
+        },
+        {
+          "split_a": "train",
+          "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000066.jpg",
+          "split_b": "val",
+          "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_000645.jpg",
+          "hamming_distance": 1,
+          "hash_algorithm": "dhash_64"
+        },
+        {
+          "split_a": "train",
+          "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000066.jpg",
+          "split_b": "val",
+          "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_001384.jpg",
+          "hamming_distance": 1,
+          "hash_algorithm": "dhash_64"
+        },
+        {
+          "split_a": "train",
+          "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000066.jpg",
+          "split_b": "val",
+          "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_001599.jpg",
+          "hamming_distance": 1,
+          "hash_algorithm": "dhash_64"
+        },
+        {
+          "split_a": "train",
+          "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000066.jpg",
+          "split_b": "val",
+          "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_001766.jpg",
+          "hamming_distance": 0,
+          "hash_algorithm": "dhash_64"
+        },
+        {
+          "split_a": "train",
+          "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000066.jpg",
+          "split_b": "val",
+          "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_002178.jpg",
+          "hamming_distance": 0,
+          "hash_algorithm": "dhash_64"
+        },
+        {
+          "split_a": "train",
+          "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000095.jpg",
+          "split_b": "val",
+          "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_000021.jpg",
+          "hamming_distance": 6,
+          "hash_algorithm": "dhash_64"
+        },
+        {
+          "split_a": "train",
+          "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000095.jpg",
+          "split_b": "val",
+          "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_001405.jpg",
+          "hamming_distance": 5,
+          "hash_algorithm": "dhash_64"
+        },
+        {
+          "split_a": "train",
+          "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000095.jpg",
+          "split_b": "val",
+          "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_001773.jpg",
+          "hamming_distance": 6,
+          "hash_algorithm": "dhash_64"
+        },
+        {
+          "split_a": "train",
+          "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000117.jpg",
+          "split_b": "val",
+          "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_000543.jpg",
+          "hamming_distance": 3,
+          "hash_algorithm": "dhash_64"
+        },
+        {
+          "split_a": "train",
+          "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000117.jpg",
+          "split_b": "val",
+          "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_001191.jpg",
+          "hamming_distance": 2,
+          "hash_algorithm": "dhash_64"
+        },
+        {
+          "split_a": "train",
+          "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000117.jpg",
+          "split_b": "val",
+          "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_001935.jpg",
+          "hamming_distance": 4,
+          "hash_algorithm": "dhash_64"
+        },
+        {
+          "split_a": "train",
+          "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000134.jpg",
+          "split_b": "val",
+          "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_001460.jpg",
+          "hamming_distance": 3,
+          "hash_algorithm": "dhash_64"
+        },
+        {
+          "split_a": "train",
+          "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000140.jpg",
+          "split_b": "val",
+          "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_001809.jpg",
+          "hamming_distance": 5,
+          "hash_algorithm": "dhash_64"
+        },
+        {
+          "split_a": "train",
+          "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000143.jpg",
+          "split_b": "val",
+          "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_001349.jpg",
+          "hamming_distance": 5,
+          "hash_algorithm": "dhash_64"
+        },
+        {
+          "split_a": "train",
+          "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000143.jpg",
+          "split_b": "val",
+          "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_001405.jpg",
+          "hamming_distance": 4,
+          "hash_algorithm": "dhash_64"
+        },
+        {
+          "split_a": "train",
+          "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000143.jpg",
+          "split_b": "val",
+          "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_002064.jpg",
+          "hamming_distance": 6,
+          "hash_algorithm": "dhash_64"
+        },
+        {
+          "split_a": "train",
+          "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000144.jpg",
+          "split_b": "val",
+          "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_000645.jpg",
+          "hamming_distance": 2,
+          "hash_algorithm": "dhash_64"
+        },
+        {
+          "split_a": "train",
+          "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000144.jpg",
+          "split_b": "val",
+          "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_001384.jpg",
+          "hamming_distance": 0,
+          "hash_algorithm": "dhash_64"
+        },
+        {
+          "split_a": "train",
+          "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000144.jpg",
+          "split_b": "val",
+          "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_001599.jpg",
+          "hamming_distance": 2,
+          "hash_algorithm": "dhash_64"
+        },
+        {
+          "split_a": "train",
+          "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000144.jpg",
+          "split_b": "val",
+          "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_001766.jpg",
+          "hamming_distance": 1,
+          "hash_algorithm": "dhash_64"
+        },
+        {
+          "split_a": "train",
+          "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000144.jpg",
+          "split_b": "val",
+          "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_002178.jpg",
+          "hamming_distance": 1,
+          "hash_algorithm": "dhash_64"
+        },
+        {
+          "split_a": "train",
+          "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000159.jpg",
+          "split_b": "val",
+          "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_001138.jpg",
+          "hamming_distance": 6,
+          "hash_algorithm": "dhash_64"
+        },
+        {
+          "split_a": "train",
+          "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000166.jpg",
+          "split_b": "val",
+          "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_000313.jpg",
+          "hamming_distance": 4,
+          "hash_algorithm": "dhash_64"
+        },
+        {
+          "split_a": "train",
+          "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000169.jpg",
+          "split_b": "val",
+          "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_001332.jpg",
+          "hamming_distance": 5,
+          "hash_algorithm": "dhash_64"
+        },
+        {
+          "split_a": "train",
+          "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000169.jpg",
+          "split_b": "val",
+          "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_002276.jpg",
+          "hamming_distance": 6,
+          "hash_algorithm": "dhash_64"
+        },
+        {
+          "split_a": "train",
+          "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000173.jpg",
+          "split_b": "val",
+          "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_001399.jpg",
+          "hamming_distance": 5,
+          "hash_algorithm": "dhash_64"
+        },
+        {
+          "split_a": "train",
+          "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000173.jpg",
+          "split_b": "val",
+          "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_MotorBike_000946.jpg",
+          "hamming_distance": 5,
+          "hash_algorithm": "dhash_64"
+        },
+        {
+          "split_a": "train",
+          "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000179.jpg",
+          "split_b": "val",
+          "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_001809.jpg",
+          "hamming_distance": 0,
+          "hash_algorithm": "dhash_64"
+        },
+        {
+          "split_a": "train",
+          "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000183.jpg",
+          "split_b": "val",
+          "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_000274.jpg",
+          "hamming_distance": 6,
+          "hash_algorithm": "dhash_64"
+        },
+        {
+          "split_a": "train",
+          "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000197.jpg",
+          "split_b": "val",
+          "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_000975.jpg",
+          "hamming_distance": 5,
+          "hash_algorithm": "dhash_64"
+        },
+        {
+          "split_a": "train",
+          "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000236.jpg",
+          "split_b": "val",
+          "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_000176.jpg",
+          "hamming_distance": 5,
+          "hash_algorithm": "dhash_64"
+        },
+        {
+          "split_a": "train",
+          "path_a": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\train\\China_Drone_000236.jpg",
+          "split_b": "val",
+          "path_b": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\images\\val\\China_Drone_001185.jpg",
+          "hamming_distance": 4,
+          "hash_algorithm": "dhash_64"
+        }
+      ]
+    }
+  }
+}
