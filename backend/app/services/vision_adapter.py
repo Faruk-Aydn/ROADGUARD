@@ -144,7 +144,7 @@ class VisionAdapter:
 
         source = self._build_source(session)
         pipeline_cfg = PipelineConfig(
-            device=self.device,
+            device=self._device_preference,
             confidence_threshold=session.confidence_threshold,
             min_track_frames=self._min_track_frames,
         )

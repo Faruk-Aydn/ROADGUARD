@@ -214,3 +214,118 @@ def test_adapter_rejects_missing_or_unsafe_input_paths(tmp_path: Path) -> None:
     )
     with pytest.raises(SourceOpenError):
         adapter.run_session(missing_file_session)
+
+
+def test_adapter_handles_resolved_cuda0_device_across_all_preferences(tmp_path: Path) -> None:
+    class _ResolvedCudaDetector(_FakeAdapterDetector):
+        @property
+        def device(self) -> str:
+            return "cuda:0" if self._loaded else "cpu"
+
+    storage = StorageService(tmp_path / "storage", min_free_disk_bytes=0)
+    img_upload = storage.store_upload(
+        io.BytesIO(_make_png_bytes()),
+        original_filename="cuda_test.png",
+        source_type=SourceType.IMAGE,
+        user_id=1,
+        session_id=301,
+    )
+    avi_bytes = _write_avi(tmp_path / "cuda_vid.avi", frames=3)
+    vid_upload = storage.store_upload(
+        io.BytesIO(avi_bytes),
+        original_filename="cuda_vid.avi",
+        source_type=SourceType.VIDEO,
+        user_id=1,
+        session_id=302,
+    )
+
+    for pref in ("auto", "cuda", "cpu"):
+        detector = _ResolvedCudaDetector()
+        adapter = VisionAdapter(storage, detector=detector, device=pref, min_track_frames=2)
+
+        img_session = AnalysisSession(
+            id=301,
+            source_type=SourceType.IMAGE.value,
+            source_name="cuda_test.png",
+            input_file_path=img_upload.relative_path,
+            confidence_threshold=0.35,
+            status=SessionStatus.PROCESSING.value,
+        )
+        res_img = adapter.run_session(img_session)
+        assert res_img.device == "cuda:0"
+        assert res_img.frames_processed == 1
+        assert len(res_img.events) == 1
+
+        vid_session = AnalysisSession(
+            id=302,
+            source_type=SourceType.VIDEO.value,
+            source_name="cuda_vid.avi",
+            input_file_path=vid_upload.relative_path,
+            confidence_threshold=0.35,
+            status=SessionStatus.PROCESSING.value,
+        )
+        res_vid = adapter.run_session(vid_session)
+        assert res_vid.device == "cuda:0"
+        assert res_vid.frames_processed == 3
+        adapter.close()
+
+
+def test_adapter_real_yolo_runs_image_on_rtx3050_cuda_and_cpu(tmp_path: Path) -> None:
+    import torch
+
+    repo_root = Path(__file__).resolve().parents[3]
+    weights_path = repo_root / "models" / "weights" / "rdd2022-yolov8s.pt"
+    classes_cfg_path = repo_root / "vision" / "configs" / "model_classes.yaml"
+    showcase_path = repo_root / "data" / "samples" / "rdd2022_showcase.jpg"
+
+    assert weights_path.is_file()
+    assert classes_cfg_path.is_file()
+    assert showcase_path.is_file()
+
+    storage = StorageService(tmp_path / "storage", min_free_disk_bytes=0)
+    upload = storage.store_upload(
+        io.BytesIO(showcase_path.read_bytes()),
+        original_filename="rdd2022_showcase.jpg",
+        source_type=SourceType.IMAGE,
+        user_id=1,
+        session_id=401,
+    )
+    session = AnalysisSession(
+        id=401,
+        source_type=SourceType.IMAGE.value,
+        source_name="rdd2022_showcase.jpg",
+        input_file_path=upload.relative_path,
+        confidence_threshold=0.25,
+        status=SessionStatus.PROCESSING.value,
+    )
+
+    # Real auto -> RTX 3050 cuda:0 when CUDA available
+    assert torch.cuda.is_available(), "RTX 3050 CUDA is expected in this environment"
+    cuda_adapter = VisionAdapter(
+        storage,
+        weights_path=weights_path,
+        classes_config_path=classes_cfg_path,
+        device="auto",
+    )
+    try:
+        cuda_res = cuda_adapter.run_session(session)
+        assert cuda_res.device == "cuda:0"
+        assert cuda_res.frames_processed == 1
+        assert len(cuda_res.events) >= 1
+    finally:
+        cuda_adapter.close()
+
+    # Real explicit CPU execution
+    cpu_adapter = VisionAdapter(
+        storage,
+        weights_path=weights_path,
+        classes_config_path=classes_cfg_path,
+        device="cpu",
+    )
+    try:
+        cpu_res = cpu_adapter.run_session(session)
+        assert cpu_res.device == "cpu"
+        assert cpu_res.frames_processed == 1
+        assert len(cpu_res.events) >= 1
+    finally:
+        cpu_adapter.close()
