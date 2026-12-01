@@ -1,20 +1,29 @@
-"""Audit YOLO-formatted datasets (RDD2022) for balance, corrupt labels, and data leakage."""
+"""Audit YOLO-formatted datasets (RDD2022) for balance, corrupt images/labels, and data leakage."""
 
 from __future__ import annotations
 
 import hashlib
-from dataclasses import dataclass
+import json
+from dataclasses import asdict, dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 import yaml
+from PIL import Image, UnidentifiedImageError
 
 IMAGE_EXTENSIONS = frozenset({".jpg", ".jpeg", ".png", ".bmp", ".webp"})
+EXPECTED_ROADGUARD_CLASSES: dict[int, str] = {
+    0: "longitudinal_crack",
+    1: "transverse_crack",
+    2: "alligator_crack",
+    3: "pothole",
+}
 
 
 @dataclass(frozen=True, slots=True)
 class LabelIssue:
-    """Single corrupt, out-of-range, or missing annotation issue."""
+    """Single corrupt, out-of-range, or missing annotation/image issue."""
 
     split: str
     file_path: str
@@ -45,6 +54,8 @@ class SplitAuditStats:
     total_boxes: int
     per_class: tuple[ClassSplitCounts, ...]
     sample_issues: tuple[LabelIssue, ...]
+    corrupt_images: int = 0
+    duplicate_images_within_split: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -61,6 +72,10 @@ class DatasetAuditReport:
     pothole_box_share: float | None
     duplicate_images_across_splits: int
     leaked_pairs: tuple[str, ...]
+    total_corrupt_images: int = 0
+    duplicate_images_within_splits: int = 0
+    roadguard_class_match: bool = False
+    class_mismatch_details: tuple[str, ...] = ()
 
 
 def _sha256_file(path: Path) -> str:
@@ -69,6 +84,43 @@ def _sha256_file(path: Path) -> str:
         while chunk := handle.read(65536):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def _verify_image_file(path: Path) -> tuple[bool, str | None]:
+    """Validate that an image file is non-empty, readable, and decodable by PIL."""
+    if not path.is_file():
+        return False, "Görsel dosyası bulunamadı"
+    if path.stat().st_size <= 0:
+        return False, "Görsel dosyası boş (0 bayt)"
+    try:
+        with Image.open(path) as img:
+            img.verify()
+        with Image.open(path) as img:
+            width, height = img.size
+            if width <= 0 or height <= 0:
+                return False, f"Geçersiz görsel boyutu: {width}x{height}"
+    except (UnidentifiedImageError, ModuleNotFoundError, OSError, ValueError) as exc:
+        return False, f"Bozuk görsel ({type(exc).__name__})"
+    return True, None
+
+
+def _compare_roadguard_classes(class_names: dict[int, str]) -> tuple[bool, tuple[str, ...]]:
+    """Verify exact ID-to-name alignment against RoadGuard's 4 canonical classes."""
+    details: list[str] = []
+    for cid, expected_name in EXPECTED_ROADGUARD_CLASSES.items():
+        actual_name = class_names.get(cid)
+        if actual_name is None:
+            details.append(f"Eksik sınıf ID {cid} (beklenen: '{expected_name}')")
+        elif actual_name != expected_name:
+            details.append(
+                f"Sınıf ID {cid} uyuşmuyor: beklenen '{expected_name}', bulunan '{actual_name}'"
+            )
+
+    extra_ids = sorted(set(class_names.keys()) - set(EXPECTED_ROADGUARD_CLASSES.keys()))
+    for cid in extra_ids:
+        details.append(f"Beklenmeyen ekstra sınıf ID {cid}: '{class_names[cid]}'")
+
+    return len(details) == 0, tuple(details)
 
 
 def _parse_class_names(raw_names: Any) -> dict[int, str]:
@@ -81,8 +133,7 @@ def _parse_class_names(raw_names: Any) -> dict[int, str]:
 
 def _resolve_split_dir(dataset_root: Path, raw_entry: str) -> Path:
     entry = Path(raw_entry)
-    candidate = entry if entry.is_absolute() else (dataset_root / entry).resolve()
-    return candidate
+    return entry if entry.is_absolute() else (dataset_root / entry).resolve()
 
 
 def _infer_labels_dir(images_dir: Path) -> Path:
@@ -116,7 +167,12 @@ def _label_path_for_image(image_path: Path, images_root: Path, labels_root: Path
         return image_path.with_suffix(".txt")
 
 
-def audit_yolo_dataset(data_yaml_path: Path | str, *, max_issues: int = 50) -> DatasetAuditReport:
+def audit_yolo_dataset(
+    data_yaml_path: Path | str,
+    *,
+    max_issues: int = 50,
+    verify_images: bool = True,
+) -> DatasetAuditReport:
     """Audit train/val/test splits of a YOLO dataset YAML for integrity and data leakage."""
     yaml_path = Path(data_yaml_path).resolve()
     if not yaml_path.is_file():
@@ -139,6 +195,7 @@ def audit_yolo_dataset(data_yaml_path: Path | str, *, max_issues: int = 50) -> D
 
     class_names = _parse_class_names(raw_cfg.get("names"))
     valid_class_ids = set(class_names.keys())
+    roadguard_class_match, class_mismatch_details = _compare_roadguard_classes(class_names)
 
     split_reports: list[SplitAuditStats] = []
     hashes_by_split: dict[str, set[str]] = {}
@@ -154,6 +211,8 @@ def audit_yolo_dataset(data_yaml_path: Path | str, *, max_issues: int = 50) -> D
         labels_root = _infer_labels_dir(split_images_dir)
 
         split_hashes: set[str] = set()
+        duplicate_within = 0
+        corrupt_images = 0
         missing_labels = 0
         empty_labels = 0
         corrupt_lines = 0
@@ -165,7 +224,34 @@ def audit_yolo_dataset(data_yaml_path: Path | str, *, max_issues: int = 50) -> D
 
         for img_path in images:
             if img_path.is_file():
-                split_hashes.add(_sha256_file(img_path))
+                digest = _sha256_file(img_path)
+                if digest in split_hashes:
+                    duplicate_within += 1
+                    if len(issues) < max_issues:
+                        issues.append(
+                            LabelIssue(
+                                split_name,
+                                str(img_path),
+                                None,
+                                "Split içinde yinelenen görsel (SHA256 çakışması)",
+                            )
+                        )
+                else:
+                    split_hashes.add(digest)
+
+            if verify_images:
+                ok_img, img_err = _verify_image_file(img_path)
+                if not ok_img:
+                    corrupt_images += 1
+                    if len(issues) < max_issues:
+                        issues.append(
+                            LabelIssue(
+                                split_name,
+                                str(img_path),
+                                None,
+                                img_err or "Bozuk görsel",
+                            )
+                        )
 
             lbl_path = _label_path_for_image(img_path, split_images_dir, labels_root)
             if not lbl_path.is_file():
@@ -257,6 +343,8 @@ def audit_yolo_dataset(data_yaml_path: Path | str, *, max_issues: int = 50) -> D
                 total_boxes=total_split_boxes,
                 per_class=per_class,
                 sample_issues=tuple(issues),
+                corrupt_images=corrupt_images,
+                duplicate_images_within_split=duplicate_within,
             )
         )
 
@@ -273,6 +361,8 @@ def audit_yolo_dataset(data_yaml_path: Path | str, *, max_issues: int = 50) -> D
 
     total_images = sum(s.image_count for s in split_reports)
     total_boxes = sum(s.total_boxes for s in split_reports)
+    total_corrupt_images = sum(s.corrupt_images for s in split_reports)
+    duplicate_within_total = sum(s.duplicate_images_within_split for s in split_reports)
 
     nonzero_counts = [cnt for cnt in combined_box_counts.values() if cnt > 0]
     imbalance_ratio: float | None = None
@@ -297,4 +387,189 @@ def audit_yolo_dataset(data_yaml_path: Path | str, *, max_issues: int = 50) -> D
         pothole_box_share=pothole_share,
         duplicate_images_across_splits=len(leaked_hashes),
         leaked_pairs=tuple(leaked_pairs),
+        total_corrupt_images=total_corrupt_images,
+        duplicate_images_within_splits=duplicate_within_total,
+        roadguard_class_match=roadguard_class_match,
+        class_mismatch_details=class_mismatch_details,
     )
+
+
+def audit_workspace_datasets(
+    repo_root: Path | str,
+    *,
+    data_yaml_path: Path | str | None = None,
+    verify_images: bool = True,
+) -> dict[str, Any]:
+    """Audit explicit `data.yaml` or scan workspace dataset directories without faking missing data."""
+    root = Path(repo_root).resolve()
+    now_utc = datetime.now(UTC).isoformat()
+
+    if data_yaml_path is not None:
+        report = audit_yolo_dataset(data_yaml_path, verify_images=verify_images)
+        return {
+            "status": "audited",
+            "generated_at_utc": now_utc,
+            "checked_directories": [str(Path(data_yaml_path).resolve().parent)],
+            "found_data_yamls": [report.data_yaml_path],
+            "expected_roadguard_classes": EXPECTED_ROADGUARD_CLASSES,
+            "audit": asdict(report),
+            "notes": [
+                "Denetim gerçek data.yaml dosyası ve disk üzerindeki görsel/etiket dosyalarıyla çalıştırıldı."
+            ],
+        }
+
+    search_dirs = [root / "data" / "datasets", root / "training" / "datasets"]
+    found_yamls: list[Path] = []
+    for directory in search_dirs:
+        if directory.is_dir():
+            found_yamls.extend(sorted(directory.rglob("data.yaml")))
+
+    if not found_yamls:
+        return {
+            "status": "dataset_missing",
+            "generated_at_utc": now_utc,
+            "checked_directories": [str(d) for d in search_dirs],
+            "found_data_yamls": [],
+            "expected_roadguard_classes": EXPECTED_ROADGUARD_CLASSES,
+            "audit": None,
+            "notes": [
+                "Çalışma alanında YOLO formatlı etiketli RDD2022 veri seti (data.yaml) bulunmadı.",
+                "Veri seti büyük (12.36 GB) olduğu için otomatik indirme yapılmadı.",
+                "Önce resmi Figshare/CRDDC kaynağı indirildikten sonra `prepare_rdd2022.py` ile YOLO formatına çevrilip `run_dataset_audit.py --data ...` çalıştırılmalıdır.",
+            ],
+        }
+
+    selected_yaml = found_yamls[0]
+    report = audit_yolo_dataset(selected_yaml, verify_images=verify_images)
+    notes = [
+        f"Bulunan data.yaml dosyalarından ilki denetlendi: {selected_yaml}"
+    ]
+    if len(found_yamls) > 1:
+        notes.append(f"Ek data.yaml dosyaları tespit edildi ({len(found_yamls)} adet); yalnızca ilki raporlandı.")
+
+    return {
+        "status": "audited",
+        "generated_at_utc": now_utc,
+        "checked_directories": [str(d) for d in search_dirs],
+        "found_data_yamls": [str(p) for p in found_yamls],
+        "expected_roadguard_classes": EXPECTED_ROADGUARD_CLASSES,
+        "audit": asdict(report),
+        "notes": notes,
+    }
+
+
+def render_dataset_audit_markdown(payload: dict[str, Any]) -> str:
+    """Render a clean Markdown report from `audit_workspace_datasets` payload."""
+    lines: list[str] = [
+        "# RoadGuard — A6.2 Veri Seti Denetim Raporu",
+        "",
+        f"**Oluşturulma Zamanı (UTC):** `{payload['generated_at_utc']}`",
+        f"**Denetim Durumu:** `{payload['status']}`",
+        "",
+        "## 1. Taranan Dizinler ve Beklenen Sınıf Şeması",
+        "",
+    ]
+    for directory in payload.get("checked_directories", []):
+        lines.append(f"- **Taranan Dizin:** `{directory}`")
+
+    lines.append("- **Beklenen RoadGuard Sınıfları:**")
+    for cid, name in sorted(payload.get("expected_roadguard_classes", {}).items(), key=lambda x: int(x[0])):
+        lines.append(f"  - `{cid}`: `{name}`")
+
+    audit = payload.get("audit")
+    if audit is None:
+        lines.extend(
+            [
+                "",
+                "## 2. Denetim Sonucu",
+                "",
+                "> [!WARNING]",
+                "> Depoda etiketli RDD2022 (`data.yaml`) veri seti bulunmadığından görsel/etiket istatistiği üretilmemiştir.",
+                "",
+            ]
+        )
+        for note in payload.get("notes", []):
+            lines.append(f"- {note}")
+        return "\n".join(lines) + "\n"
+
+    lines.extend(
+        [
+            "",
+            "## 2. Özet Denetim Metrikleri",
+            "",
+            f"- **YAML Yolu:** `{audit['data_yaml_path']}`",
+            f"- **Toplam Görsel:** `{audit['total_images']}`",
+            f"- **Toplam Kutu (BBox):** `{audit['total_boxes']}`",
+            f"- **Bozuk Görsel:** `{audit.get('total_corrupt_images', 0)}`",
+            f"- **Split İçi Yinelenen Görsel (SHA256):** `{audit.get('duplicate_images_within_splits', 0)}`",
+            f"- **Split Arası Veri Sızıntısı (SHA256):** `{audit['duplicate_images_across_splits']}`",
+            f"- **RoadGuard Sınıf Uyumu:** `{audit.get('roadguard_class_match', False)}`",
+            f"- **Sınıf Dengesizliği Oranı (max/min):** `{audit['imbalance_ratio']}`",
+            f"- **Pothole Kutu Payı:** `{audit['pothole_box_share']}`",
+            "",
+        ]
+    )
+
+    mismatches = audit.get("class_mismatch_details") or []
+    if mismatches:
+        lines.append("### Sınıf Uyumsuzlukları")
+        lines.append("")
+        for msg in mismatches:
+            lines.append(f"- {msg}")
+        lines.append("")
+
+    if audit.get("leaked_pairs"):
+        lines.append("### Tespit Edilen Split Arası Sızıntılar")
+        lines.append("")
+        for pair in audit["leaked_pairs"]:
+            lines.append(f"- `{pair}`")
+        lines.append("")
+
+    lines.extend(
+        [
+            "## 3. Split Bazlı Ayrıntılar",
+            "",
+            "| Split | Görsel | Etiket Dosyası | Eksik Etiket | Boş Etiket | Bozuk Satır | Bozuk Görsel | İçi Yinelenen | Toplam BBox |",
+            "|---|---:|---:|---:|---:|---:|---:|---:|---:|",
+        ]
+    )
+    for split in audit.get("splits", []):
+        lines.append(
+            f"| {split['split']} | {split['image_count']} | {split['label_file_count']} | "
+            f"{split['missing_label_files']} | {split['empty_label_files']} | "
+            f"{split['corrupt_label_lines']} | {split.get('corrupt_images', 0)} | "
+            f"{split.get('duplicate_images_within_split', 0)} | {split['total_boxes']} |"
+        )
+
+    lines.extend(
+        [
+            "",
+            "## 4. Sınıf Dağılımı",
+            "",
+            "| Split | ID | Sınıf | Görsel Sayısı | Kutu (BBox) Sayısı |",
+            "|---|---:|---|---:|---:|",
+        ]
+    )
+    for split in audit.get("splits", []):
+        for cls_row in split.get("per_class", []):
+            lines.append(
+                f"| {split['split']} | {cls_row['class_id']} | {cls_row['class_name']} | "
+                f"{cls_row['image_count']} | {cls_row['box_count']} |"
+            )
+
+    return "\n".join(lines) + "\n"
+
+
+def write_dataset_audit_reports(
+    payload: dict[str, Any],
+    output_dir: Path | str,
+) -> tuple[Path, Path]:
+    """Write `dataset_audit_report.json` and `dataset_audit_report.md`."""
+    out_dir = Path(output_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    json_path = out_dir / "dataset_audit_report.json"
+    md_path = out_dir / "dataset_audit_report.md"
+
+    json_path.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    md_path.write_text(render_dataset_audit_markdown(payload), encoding="utf-8")
+    return json_path, md_path

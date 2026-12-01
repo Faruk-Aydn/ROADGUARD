@@ -28,6 +28,8 @@ models/weights/*
 !models/weights/.gitkeep
 data/samples/*
 !data/samples/.gitkeep
+data/datasets/*
+!data/datasets/.gitkeep
 storage/evidence/*
 !storage/evidence/.gitkeep
 storage/uploads/*

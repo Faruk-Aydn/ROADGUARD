@@ -1,0 +1,21 @@
+{
+  "status": "dataset_missing",
+  "generated_at_utc": "2026-12-01T14:36:03.763424+00:00",
+  "checked_directories": [
+    "C:\\Users\\ASUS\\OneDrive\\Masaüstü\\goruntuProje2\\data\\datasets",
+    "C:\\Users\\ASUS\\OneDrive\\Masaüstü\\goruntuProje2\\training\\datasets"
+  ],
+  "found_data_yamls": [],
+  "expected_roadguard_classes": {
+    "0": "longitudinal_crack",
+    "1": "transverse_crack",
+    "2": "alligator_crack",
+    "3": "pothole"
+  },
+  "audit": null,
+  "notes": [
+    "Çalışma alanında YOLO formatlı etiketli RDD2022 veri seti (data.yaml) bulunmadı.",
+    "Veri seti büyük (12.36 GB) olduğu için otomatik indirme yapılmadı.",
+    "Önce resmi Figshare/CRDDC kaynağı indirildikten sonra `prepare_rdd2022.py` ile YOLO formatına çevrilip `run_dataset_audit.py --data ...` çalıştırılmalıdır."
+  ]
+}
