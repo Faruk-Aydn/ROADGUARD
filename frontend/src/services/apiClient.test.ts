@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ApiError, getSystemHealth, login, logout, resolveApiBaseUrl } from "./apiClient";
+import { ApiError, createAnalysis, getSystemHealth, login, logout, resolveApiBaseUrl } from "./apiClient";
 
 describe("apiClient", () => {
   beforeEach(() => {
@@ -106,5 +106,41 @@ describe("apiClient", () => {
         "X-CSRF-Token": "csrf-test-token-123",
       }),
     });
+  });
+
+  it("uploads FormData with X-CSRF-Token and omits Content-Type: application/json", async () => {
+    const createdPayload = {
+      session_id: 55,
+      source_type: "IMAGE",
+      source_name: "road.png",
+      status: "QUEUED",
+      confidence_threshold: 0.35,
+      total_frames: 1,
+      created_at: "2026-12-01T12:00:00Z",
+    };
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify(createdPayload), {
+        status: 202,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    document.cookie = "roadguard_csrf=csrf-upload-999; path=/";
+
+    const file = new File(["fake-image"], "road.png", { type: "image/png" });
+    const res = await createAnalysis({
+      file,
+      sourceType: "IMAGE",
+      confidenceThreshold: 0.4,
+    });
+
+    expect(res.session_id).toBe(55);
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(init.method).toBe("POST");
+    expect(init.credentials).toBe("include");
+    expect(init.body).toBeInstanceOf(FormData);
+    const headers = init.headers as Record<string, string>;
+    expect(headers["X-CSRF-Token"]).toBe("csrf-upload-999");
+    expect(headers["Content-Type"]).toBeUndefined();
   });
 });

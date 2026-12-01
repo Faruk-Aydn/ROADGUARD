@@ -22,6 +22,7 @@ from roadguard_vision.errors import (
 )
 from roadguard_vision.types import FrameResult
 from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -30,6 +31,7 @@ from app.core.errors import AppError
 from app.core.logging import configure_logging
 from app.db.session import create_db_engine, create_session_factory
 from app.models.analysis_session import AnalysisSession
+from app.models.app_setting import AppSetting
 from app.models.enums import SessionStatus
 from app.models.system_error import SystemErrorLog
 from app.services.detection_persistence import DetectionPersistenceService
@@ -120,12 +122,45 @@ class VisionWorker:
         """Load the YOLO model once and recover any expired PROCESSING locks."""
         self._adapter.load_model()
         self._recover_stale_jobs_safe()
+        self._publish_worker_heartbeat(state="idle")
         self._started = True
         logger.info(
             "VisionWorker initialized: worker_id=%s device=%s",
             self._worker_id,
             self._adapter.device,
         )
+
+    def _publish_worker_heartbeat(self, *, state: str = "idle") -> None:
+        now_utc = datetime.now(UTC)
+        payload = {
+            "worker_id": self._worker_id,
+            "device": self._adapter.device,
+            "state": state,
+            "last_heartbeat_utc": now_utc.isoformat(),
+        }
+        try:
+            with self._session_factory() as db:
+                stmt = (
+                    pg_insert(AppSetting)
+                    .values(
+                        key="vision_worker_heartbeat",
+                        value=payload,
+                        updated_by=None,
+                        updated_at=now_utc,
+                    )
+                    .on_conflict_do_update(
+                        index_elements=["key"],
+                        set_={
+                            "value": payload,
+                            "updated_by": None,
+                            "updated_at": now_utc,
+                        },
+                    )
+                )
+                db.execute(stmt)
+                db.commit()
+        except SQLAlchemyError as exc:
+            logger.debug("Worker heartbeat update skipped: %s", type(exc).__name__)
 
     def _recover_stale_jobs_safe(self) -> None:
         try:
@@ -378,6 +413,7 @@ class VisionWorker:
                 cycles += 1
                 worked = self.process_next_job()
                 if not worked and not self._shutdown_event.is_set():
+                    self._publish_worker_heartbeat(state="idle")
                     self._shutdown_event.wait(timeout=self._poll_interval_seconds)
         finally:
             self.close()

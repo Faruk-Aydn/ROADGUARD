@@ -5,6 +5,9 @@ import { LoadingState } from "../components/feedback/LoadingState";
 import { useAuth } from "../features/auth/AuthContext";
 import { LoginPage } from "../features/auth/LoginPage";
 import { ProtectedRoute } from "../features/auth/ProtectedRoute";
+import { AnalysesPage } from "../features/analyses/AnalysesPage";
+import { AnalysisDetailPage } from "../features/analyses/AnalysisDetailPage";
+import { DetectionDetailPage } from "../features/analyses/DetectionDetailPage";
 import { DashboardPage } from "../features/dashboard/DashboardPage";
 import { ModulePage } from "../features/placeholders/ModulePage";
 
@@ -32,8 +35,10 @@ export function AppRoutes() {
       >
         <Route path="/" element={<DashboardPage />} />
         <Route path="/detections" element={<ModulePage moduleKey="detections" />} />
+        <Route path="/detections/:detectionId" element={<DetectionDetailPage />} />
         <Route path="/map" element={<ModulePage moduleKey="map" />} />
-        <Route path="/live-analysis" element={<ModulePage moduleKey="live-analysis" />} />
+        <Route path="/live-analysis" element={<AnalysesPage />} />
+        <Route path="/live-analysis/:sessionId" element={<AnalysisDetailPage />} />
         <Route path="/maintenance" element={<ModulePage moduleKey="maintenance" />} />
         <Route path="/reports" element={<ModulePage moduleKey="reports" />} />
         <Route path="/system" element={<ModulePage moduleKey="system" />} />

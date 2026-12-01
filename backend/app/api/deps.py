@@ -12,6 +12,9 @@ from app.core.security import decode_access_token
 from app.db.session import create_db_engine, create_session_factory
 from app.models.enums import UserRole
 from app.models.user import User
+from app.services.analysis_service import AnalysisService
+from app.services.job_queue import JobQueueService
+from app.services.storage_service import StorageService
 
 
 def get_settings_dep(request: Request) -> Settings:
@@ -92,3 +95,28 @@ def require_roles(*allowed_roles: UserRole) -> Callable[[User], User]:
         return current_user
 
     return _check_role
+
+
+def get_storage_service(
+    settings: Annotated[Settings, Depends(get_settings_dep)],
+) -> StorageService:
+    """Provide StorageService configured from active backend settings."""
+    return StorageService(
+        settings.resolved_storage_root,
+        max_image_bytes=settings.max_image_upload_mb * 1024 * 1024,
+        max_video_bytes=settings.max_video_upload_mb * 1024 * 1024,
+        min_free_disk_bytes=settings.min_free_disk_mb * 1024 * 1024,
+    )
+
+
+def get_analysis_service(
+    settings: Annotated[Settings, Depends(get_settings_dep)],
+    storage_service: Annotated[StorageService, Depends(get_storage_service)],
+) -> AnalysisService:
+    """Provide AnalysisService wired with StorageService and JobQueueService."""
+    return AnalysisService(
+        storage_service,
+        JobQueueService(),
+        max_pending_jobs_per_user=settings.max_pending_jobs_per_user,
+        default_max_attempts=settings.default_max_job_attempts,
+    )

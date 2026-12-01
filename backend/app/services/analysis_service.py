@@ -183,6 +183,8 @@ class AnalysisService:
         requesting_user: User,
         status: SessionStatus | str | None = None,
         source_type: SourceType | str | None = None,
+        created_from: datetime | None = None,
+        created_to: datetime | None = None,
         limit: int = 50,
         offset: int = 0,
     ) -> tuple[list[AnalysisSession], int]:
@@ -194,6 +196,10 @@ class AnalysisService:
             conditions.append(AnalysisSession.status == SessionStatus(status).value)
         if source_type is not None:
             conditions.append(AnalysisSession.source_type == SourceType(source_type).value)
+        if created_from is not None:
+            conditions.append(AnalysisSession.created_at >= created_from)
+        if created_to is not None:
+            conditions.append(AnalysisSession.created_at <= created_to)
 
         total = db.execute(
             select(func.count(AnalysisSession.id)).where(*conditions)

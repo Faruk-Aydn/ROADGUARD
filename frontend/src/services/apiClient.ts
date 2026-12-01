@@ -1,3 +1,13 @@
+import type {
+  AnalysisCreateResponse,
+  AnalysisListResponse,
+  AnalysisResultsResponse,
+  AnalysisSessionItem,
+  AnalysisSourceType,
+  AnalysisStatusValue,
+  DetectionDetailResponse,
+  EvidenceVariant,
+} from "../types/analysis";
 import type { UserPublic } from "../types/auth";
 
 export interface ApiErrorPayload {
@@ -22,6 +32,15 @@ export class ApiError extends Error {
   }
 }
 
+export interface WorkerHealthResponse {
+  status: "online" | "stale" | "offline";
+  active: boolean;
+  last_heartbeat_utc: string | null;
+  last_completed_at_utc: string | null;
+  queued_jobs: number;
+  processing_jobs: number;
+}
+
 export interface SystemHealthResponse {
   status: "ok" | "degraded";
   service: string;
@@ -30,6 +49,7 @@ export interface SystemHealthResponse {
     status: "connected" | "unreachable";
     detail: string | null;
   };
+  worker?: WorkerHealthResponse | null;
   timestamp_utc: string;
 }
 
@@ -66,6 +86,7 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
   const normalizedPath = path.startsWith("/") ? path : `/${path}`;
   const url = `${baseUrl}${normalizedPath}`;
   const method = (init?.method ?? "GET").toUpperCase();
+  const isFormData = typeof FormData !== "undefined" && init?.body instanceof FormData;
   const csrfToken = UNSAFE_METHODS.has(method) ? readCookie(CSRF_COOKIE_NAME) : null;
 
   let response: Response;
@@ -75,7 +96,7 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
       ...init,
       headers: {
         Accept: "application/json",
-        ...(init?.body ? { "Content-Type": "application/json" } : {}),
+        ...(init?.body && !isFormData ? { "Content-Type": "application/json" } : {}),
         ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
         ...init?.headers,
       },
@@ -127,4 +148,71 @@ export function logout(): Promise<{ message: string }> {
 
 export function getMe(): Promise<UserPublic> {
   return requestJson<UserPublic>("/auth/me");
+}
+
+export interface CreateAnalysisParams {
+  file: File;
+  sourceType: "IMAGE" | "VIDEO";
+  confidenceThreshold?: number;
+}
+
+export function createAnalysis({
+  file,
+  sourceType,
+  confidenceThreshold = 0.35,
+}: CreateAnalysisParams): Promise<AnalysisCreateResponse> {
+  const formData = new FormData();
+  formData.append("file", file);
+  formData.append("source_type", sourceType);
+  formData.append("confidence_threshold", String(confidenceThreshold));
+  return requestJson<AnalysisCreateResponse>("/analyses", {
+    method: "POST",
+    body: formData,
+  });
+}
+
+export interface ListAnalysesParams {
+  status?: AnalysisStatusValue | "";
+  sourceType?: AnalysisSourceType | "";
+  limit?: number;
+  offset?: number;
+}
+
+export function listAnalyses(params: ListAnalysesParams = {}): Promise<AnalysisListResponse> {
+  const query = new URLSearchParams();
+  if (params.status) query.set("status", params.status);
+  if (params.sourceType) query.set("source_type", params.sourceType);
+  if (params.limit !== undefined) query.set("limit", String(params.limit));
+  if (params.offset !== undefined) query.set("offset", String(params.offset));
+  const suffix = query.toString() ? `?${query.toString()}` : "";
+  return requestJson<AnalysisListResponse>(`/analyses${suffix}`);
+}
+
+export function getAnalysis(sessionId: number | string): Promise<AnalysisSessionItem> {
+  return requestJson<AnalysisSessionItem>(`/analyses/${sessionId}`);
+}
+
+export function cancelAnalysis(sessionId: number | string): Promise<AnalysisSessionItem> {
+  return requestJson<AnalysisSessionItem>(`/analyses/${sessionId}/cancel`, {
+    method: "POST",
+  });
+}
+
+export function getAnalysisResults(
+  sessionId: number | string,
+  params: { limit?: number; offset?: number } = {},
+): Promise<AnalysisResultsResponse> {
+  const query = new URLSearchParams();
+  if (params.limit !== undefined) query.set("limit", String(params.limit));
+  if (params.offset !== undefined) query.set("offset", String(params.offset));
+  const suffix = query.toString() ? `?${query.toString()}` : "";
+  return requestJson<AnalysisResultsResponse>(`/analyses/${sessionId}/results${suffix}`);
+}
+
+export function getDetectionDetail(detectionId: number | string): Promise<DetectionDetailResponse> {
+  return requestJson<DetectionDetailResponse>(`/detections/${detectionId}`);
+}
+
+export function buildEvidenceUrl(evidenceId: number, variant: EvidenceVariant): string {
+  return `${resolveApiBaseUrl()}/evidence/${evidenceId}/${variant}`;
 }
