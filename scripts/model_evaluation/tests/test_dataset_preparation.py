@@ -218,14 +218,15 @@ def test_prepare_rdd2022_yolo_end_to_end_leak_free_and_audited(tmp_path: Path) -
     yolo_out = tmp_path / "rdd2022_yolo"
     summary = prepare_rdd2022_yolo(raw_root, yolo_out, seed=42)
 
-    assert summary["prepared_unique_images"] == 12
+    assert summary["prepared_unique_images"] == 9
+    assert summary["skipped"]["excluded_mixed_unmapped_images"] == 3
     assert summary["skipped"]["duplicate_sha256_images"] == 1
     assert summary["skipped"]["corrupt_images"] == 1
     assert summary["skipped"]["blind_test_images"] == 1
     assert summary["unmapped_classes_logged"] == {"D43": 3}
 
     audit_report = audit_yolo_dataset(summary["data_yaml_path"])
-    assert audit_report.total_images == 12
+    assert audit_report.total_images == 9
     assert audit_report.roadguard_class_match is True
     assert audit_report.duplicate_images_across_splits == 0
     assert audit_report.duplicate_images_within_splits == 0

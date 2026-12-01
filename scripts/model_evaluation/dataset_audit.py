@@ -1,4 +1,4 @@
-"""Audit YOLO-formatted datasets (RDD2022) for balance, corrupt images/labels, and data leakage."""
+"""Audit YOLO-formatted datasets (RDD2022) for balance, corrupt images/labels, SHA256 leaks, and dHash candidates."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import yaml
 from PIL import Image, UnidentifiedImageError
 
@@ -19,6 +20,9 @@ EXPECTED_ROADGUARD_CLASSES: dict[int, str] = {
     2: "alligator_crack",
     3: "pothole",
 }
+DEFAULT_PHASH_THRESHOLD = 6
+_BYTE_POPCOUNT = np.array([i.bit_count() for i in range(256)], dtype=np.uint8)
+_BIT_POWERS = np.left_shift(np.uint64(1), np.arange(64, dtype=np.uint64))
 
 
 @dataclass(frozen=True, slots=True)
@@ -29,6 +33,18 @@ class LabelIssue:
     file_path: str
     line_number: int | None
     reason: str
+
+
+@dataclass(frozen=True, slots=True)
+class SimilarityCandidate:
+    """Perceptual-hash near-duplicate candidate requiring manual review (never auto-deleted)."""
+
+    split_a: str
+    path_a: str
+    split_b: str
+    path_b: str
+    hamming_distance: int
+    hash_algorithm: str = "dhash_64"
 
 
 @dataclass(frozen=True, slots=True)
@@ -60,7 +76,7 @@ class SplitAuditStats:
 
 @dataclass(frozen=True, slots=True)
 class DatasetAuditReport:
-    """Complete audit report across dataset splits, imbalance, and cross-split leakage."""
+    """Complete audit report across dataset splits, imbalance, SHA256 leakage, and pHash candidates."""
 
     data_yaml_path: str
     dataset_root: str
@@ -76,6 +92,9 @@ class DatasetAuditReport:
     duplicate_images_within_splits: int = 0
     roadguard_class_match: bool = False
     class_mismatch_details: tuple[str, ...] = ()
+    phash_threshold: int = DEFAULT_PHASH_THRESHOLD
+    near_duplicate_candidates_across_splits: int = 0
+    near_duplicate_candidates: tuple[SimilarityCandidate, ...] = ()
 
 
 def _sha256_file(path: Path) -> str:
@@ -102,6 +121,74 @@ def _verify_image_file(path: Path) -> tuple[bool, str | None]:
     except (UnidentifiedImageError, ModuleNotFoundError, OSError, ValueError) as exc:
         return False, f"Bozuk görsel ({type(exc).__name__})"
     return True, None
+
+
+def compute_dhash64(path: Path) -> int | None:
+    """Compute a 64-bit grayscale difference hash (dHash) resilient to resize/compression."""
+    if not path.is_file() or path.stat().st_size <= 0:
+        return None
+    try:
+        with Image.open(path) as img:
+            gray = img.convert("L").resize((9, 8), Image.Resampling.LANCZOS)
+            pixels = np.asarray(gray, dtype=np.int16)
+    except (UnidentifiedImageError, ModuleNotFoundError, OSError, ValueError):
+        return None
+
+    diff_bits = (pixels[:, 1:] > pixels[:, :-1]).reshape(64)
+    return int(np.sum(_BIT_POWERS[diff_bits], dtype=np.uint64))
+
+
+def _hamming_distances_u64(hash_val: int, candidates: np.ndarray) -> np.ndarray:
+    xor_vals = np.bitwise_xor(candidates, np.uint64(hash_val))
+    byte_view = xor_vals.view(np.uint8).reshape(-1, 8)
+    return _BYTE_POPCOUNT[byte_view].sum(axis=1, dtype=np.int32)
+
+
+def _find_phash_candidates(
+    entries_by_split: dict[str, list[tuple[Path, str, int]]],
+    *,
+    threshold: int,
+    max_candidates: int,
+) -> tuple[int, tuple[SimilarityCandidate, ...]]:
+    """Find cross-split perceptual-hash matches whose SHA256 digests differ."""
+    if threshold < 0:
+        raise ValueError("phash_threshold 0 veya pozitif olmalıdır.")
+
+    split_keys = list(entries_by_split.keys())
+    total_count = 0
+    collected: list[SimilarityCandidate] = []
+
+    for i in range(len(split_keys)):
+        s1 = split_keys[i]
+        items1 = entries_by_split[s1]
+        if not items1:
+            continue
+        for j in range(i + 1, len(split_keys)):
+            s2 = split_keys[j]
+            items2 = entries_by_split[s2]
+            if not items2:
+                continue
+            hashes2 = np.array([item[2] for item in items2], dtype=np.uint64)
+            for path1, sha1, dh1 in items1:
+                dists = _hamming_distances_u64(dh1, hashes2)
+                matched_indices = np.flatnonzero(dists <= threshold)
+                for idx in matched_indices:
+                    path2, sha2, _ = items2[int(idx)]
+                    if sha1 == sha2:
+                        continue
+                    total_count += 1
+                    if len(collected) < max_candidates:
+                        collected.append(
+                            SimilarityCandidate(
+                                split_a=s1,
+                                path_a=str(path1),
+                                split_b=s2,
+                                path_b=str(path2),
+                                hamming_distance=int(dists[int(idx)]),
+                            )
+                        )
+
+    return total_count, tuple(collected)
 
 
 def _compare_roadguard_classes(class_names: dict[int, str]) -> tuple[bool, tuple[str, ...]]:
@@ -172,8 +259,14 @@ def audit_yolo_dataset(
     *,
     max_issues: int = 50,
     verify_images: bool = True,
+    phash_threshold: int = DEFAULT_PHASH_THRESHOLD,
+    enable_phash: bool = True,
+    max_similarity_candidates: int = 50,
 ) -> DatasetAuditReport:
-    """Audit train/val/test splits of a YOLO dataset YAML for integrity and data leakage."""
+    """Audit train/val/test splits of a YOLO dataset YAML for integrity, SHA256 leakage, and dHash candidates."""
+    if phash_threshold < 0:
+        raise ValueError("phash_threshold 0 veya pozitif olmalıdır.")
+
     yaml_path = Path(data_yaml_path).resolve()
     if not yaml_path.is_file():
         raise FileNotFoundError(f"Veri seti YAML dosyası bulunamadı: {yaml_path}")
@@ -199,11 +292,14 @@ def audit_yolo_dataset(
 
     split_reports: list[SplitAuditStats] = []
     hashes_by_split: dict[str, set[str]] = {}
+    dhashes_by_split: dict[str, list[tuple[Path, str, int]]] = {}
     combined_box_counts: dict[int, int] = {cid: 0 for cid in class_names}
 
-    for split_name in ("train", "val", "test"):
+    for split_name in ("train", "val", "internal_test", "test"):
         raw_split = raw_cfg.get(split_name)
         if not raw_split:
+            continue
+        if split_name == "test" and "internal_test" in raw_cfg and raw_cfg["internal_test"]:
             continue
 
         split_images_dir = _resolve_split_dir(dataset_root, str(raw_split))
@@ -211,6 +307,7 @@ def audit_yolo_dataset(
         labels_root = _infer_labels_dir(split_images_dir)
 
         split_hashes: set[str] = set()
+        split_dhash_entries: list[tuple[Path, str, int]] = []
         duplicate_within = 0
         corrupt_images = 0
         missing_labels = 0
@@ -223,6 +320,7 @@ def audit_yolo_dataset(
         issues: list[LabelIssue] = []
 
         for img_path in images:
+            digest = ""
             if img_path.is_file():
                 digest = _sha256_file(img_path)
                 if digest in split_hashes:
@@ -239,9 +337,11 @@ def audit_yolo_dataset(
                 else:
                     split_hashes.add(digest)
 
+            img_ok = True
             if verify_images:
                 ok_img, img_err = _verify_image_file(img_path)
                 if not ok_img:
+                    img_ok = False
                     corrupt_images += 1
                     if len(issues) < max_issues:
                         issues.append(
@@ -252,6 +352,11 @@ def audit_yolo_dataset(
                                 img_err or "Bozuk görsel",
                             )
                         )
+
+            if enable_phash and img_ok and img_path.is_file():
+                dhash_val = compute_dhash64(img_path)
+                if dhash_val is not None:
+                    split_dhash_entries.append((img_path, digest, dhash_val))
 
             lbl_path = _label_path_for_image(img_path, split_images_dir, labels_root)
             if not lbl_path.is_file():
@@ -323,6 +428,7 @@ def audit_yolo_dataset(
                 image_counts[cid] += 1
 
         hashes_by_split[split_name] = split_hashes
+        dhashes_by_split[split_name] = split_dhash_entries
         per_class = tuple(
             ClassSplitCounts(
                 class_id=cid,
@@ -359,6 +465,15 @@ def audit_yolo_dataset(
                 leaked_hashes.update(overlap)
                 leaked_pairs.append(f"{s1}<->{s2}: {len(overlap)} ortak görsel")
 
+    near_count = 0
+    near_candidates: tuple[SimilarityCandidate, ...] = ()
+    if enable_phash:
+        near_count, near_candidates = _find_phash_candidates(
+            dhashes_by_split,
+            threshold=phash_threshold,
+            max_candidates=max_similarity_candidates,
+        )
+
     total_images = sum(s.image_count for s in split_reports)
     total_boxes = sum(s.total_boxes for s in split_reports)
     total_corrupt_images = sum(s.corrupt_images for s in split_reports)
@@ -391,6 +506,9 @@ def audit_yolo_dataset(
         duplicate_images_within_splits=duplicate_within_total,
         roadguard_class_match=roadguard_class_match,
         class_mismatch_details=class_mismatch_details,
+        phash_threshold=phash_threshold,
+        near_duplicate_candidates_across_splits=near_count,
+        near_duplicate_candidates=near_candidates,
     )
 
 
@@ -399,19 +517,27 @@ def audit_workspace_datasets(
     *,
     data_yaml_path: Path | str | None = None,
     verify_images: bool = True,
+    phash_threshold: int = DEFAULT_PHASH_THRESHOLD,
+    enable_phash: bool = True,
 ) -> dict[str, Any]:
     """Audit explicit `data.yaml` or scan workspace dataset directories without faking missing data."""
     root = Path(repo_root).resolve()
     now_utc = datetime.now(UTC).isoformat()
 
     if data_yaml_path is not None:
-        report = audit_yolo_dataset(data_yaml_path, verify_images=verify_images)
+        report = audit_yolo_dataset(
+            data_yaml_path,
+            verify_images=verify_images,
+            phash_threshold=phash_threshold,
+            enable_phash=enable_phash,
+        )
         return {
             "status": "audited",
             "generated_at_utc": now_utc,
             "checked_directories": [str(Path(data_yaml_path).resolve().parent)],
             "found_data_yamls": [report.data_yaml_path],
             "expected_roadguard_classes": EXPECTED_ROADGUARD_CLASSES,
+            "phash_config": {"enabled": enable_phash, "threshold": phash_threshold, "algorithm": "dhash_64"},
             "audit": asdict(report),
             "notes": [
                 "Denetim gerçek data.yaml dosyası ve disk üzerindeki görsel/etiket dosyalarıyla çalıştırıldı."
@@ -431,6 +557,7 @@ def audit_workspace_datasets(
             "checked_directories": [str(d) for d in search_dirs],
             "found_data_yamls": [],
             "expected_roadguard_classes": EXPECTED_ROADGUARD_CLASSES,
+            "phash_config": {"enabled": enable_phash, "threshold": phash_threshold, "algorithm": "dhash_64"},
             "audit": None,
             "notes": [
                 "Çalışma alanında YOLO formatlı etiketli RDD2022 veri seti (data.yaml) bulunmadı.",
@@ -440,7 +567,12 @@ def audit_workspace_datasets(
         }
 
     selected_yaml = found_yamls[0]
-    report = audit_yolo_dataset(selected_yaml, verify_images=verify_images)
+    report = audit_yolo_dataset(
+        selected_yaml,
+        verify_images=verify_images,
+        phash_threshold=phash_threshold,
+        enable_phash=enable_phash,
+    )
     notes = [
         f"Bulunan data.yaml dosyalarından ilki denetlendi: {selected_yaml}"
     ]
@@ -453,6 +585,7 @@ def audit_workspace_datasets(
         "checked_directories": [str(d) for d in search_dirs],
         "found_data_yamls": [str(p) for p in found_yamls],
         "expected_roadguard_classes": EXPECTED_ROADGUARD_CLASSES,
+        "phash_config": {"enabled": enable_phash, "threshold": phash_threshold, "algorithm": "dhash_64"},
         "audit": asdict(report),
         "notes": notes,
     }
@@ -460,11 +593,17 @@ def audit_workspace_datasets(
 
 def render_dataset_audit_markdown(payload: dict[str, Any]) -> str:
     """Render a clean Markdown report from `audit_workspace_datasets` payload."""
+    phash_cfg = payload.get("phash_config") or {}
     lines: list[str] = [
         "# RoadGuard — A6.2 Veri Seti Denetim Raporu",
         "",
         f"**Oluşturulma Zamanı (UTC):** `{payload['generated_at_utc']}`",
         f"**Denetim Durumu:** `{payload['status']}`",
+        (
+            f"**Perceptual Hash Ayarı:** `{phash_cfg.get('algorithm', 'dhash_64')}` "
+            f"(etkin: `{phash_cfg.get('enabled', True)}`, "
+            f"eşik Hamming <= `{phash_cfg.get('threshold', DEFAULT_PHASH_THRESHOLD)}`)"
+        ),
         "",
         "## 1. Taranan Dizinler ve Beklenen Sınıf Şeması",
         "",
@@ -501,8 +640,9 @@ def render_dataset_audit_markdown(payload: dict[str, Any]) -> str:
             f"- **Toplam Görsel:** `{audit['total_images']}`",
             f"- **Toplam Kutu (BBox):** `{audit['total_boxes']}`",
             f"- **Bozuk Görsel:** `{audit.get('total_corrupt_images', 0)}`",
-            f"- **Split İçi Yinelenen Görsel (SHA256):** `{audit.get('duplicate_images_within_splits', 0)}`",
-            f"- **Split Arası Veri Sızıntısı (SHA256):** `{audit['duplicate_images_across_splits']}`",
+            f"- **Split İçi Yinelenen Görsel (SHA256 Kesin Kopya):** `{audit.get('duplicate_images_within_splits', 0)}`",
+            f"- **Split Arası Veri Sızıntısı (SHA256 Kesin Kopya):** `{audit['duplicate_images_across_splits']}`",
+            f"- **Split Arası Perceptual Hash Benzerlik Adayı (Manuel İnceleme, dHash <= {audit.get('phash_threshold', DEFAULT_PHASH_THRESHOLD)}):** `{audit.get('near_duplicate_candidates_across_splits', 0)}`",
             f"- **RoadGuard Sınıf Uyumu:** `{audit.get('roadguard_class_match', False)}`",
             f"- **Sınıf Dengesizliği Oranı (max/min):** `{audit['imbalance_ratio']}`",
             f"- **Pothole Kutu Payı:** `{audit['pothole_box_share']}`",
@@ -519,10 +659,27 @@ def render_dataset_audit_markdown(payload: dict[str, Any]) -> str:
         lines.append("")
 
     if audit.get("leaked_pairs"):
-        lines.append("### Tespit Edilen Split Arası Sızıntılar")
+        lines.append("### SHA256 Kesin Kopya Sızıntıları")
         lines.append("")
         for pair in audit["leaked_pairs"]:
             lines.append(f"- `{pair}`")
+        lines.append("")
+
+    candidates = audit.get("near_duplicate_candidates") or []
+    if candidates:
+        lines.extend(
+            [
+                "### Perceptual Hash (dHash) Benzerlik Adayları (Otomatik Silinmez — Manuel İnceleme)",
+                "",
+                "| Split A | Dosya A | Split B | Dosya B | Hamming Mesafesi |",
+                "|---|---|---|---|---:|",
+            ]
+        )
+        for cand in candidates:
+            lines.append(
+                f"| {cand['split_a']} | `{Path(cand['path_a']).name}` | "
+                f"{cand['split_b']} | `{Path(cand['path_b']).name}` | {cand['hamming_distance']} |"
+            )
         lines.append("")
 
     lines.extend(

@@ -1,0 +1,58 @@
+{
+  "generated_at_utc": "2026-12-01T14:43:10.378052+00:00",
+  "stage": "A6.2.1",
+  "status": "dataset_missing",
+  "split_naming": {
+    "train": "Model ağırlık eğitimi (%70)",
+    "validation": "Hiperparametre ve confidence eşiği seçimi (%15)",
+    "internal_test": "Kamuya açık etiketli train havuzundan ayrılmış iç test (%15); resmî RDD2022 test kümesi DEĞİLDİR."
+  },
+  "integrity_controls": {
+    "sha256_exact_dedup": true,
+    "perceptual_hash": {
+      "algorithm": "dhash_64",
+      "enabled": true,
+      "hamming_threshold": 6,
+      "auto_delete": false,
+      "policy": "Benzer görseller otomatik silinmez; manuel inceleme adayı olarak raporlanır."
+    },
+    "capture_group_isolation": {
+      "supported_sources": [
+        "xml_metadata",
+        "subdirectory",
+        "filename_prefix"
+      ],
+      "fallback_when_absent": "Tekil SHA256 birim bölünmesi + SHA256/dHash sızıntı raporu."
+    },
+    "unmapped_class_policy": {
+      "default": "exclude",
+      "supported_modes": [
+        "drop_labels",
+        "exclude"
+      ],
+      "mapping": {
+        "D00": 0,
+        "D10": 1,
+        "D20": 2,
+        "D40": 3
+      },
+      "target_classes": {
+        "0": "longitudinal_crack",
+        "1": "transverse_crack",
+        "2": "alligator_crack",
+        "3": "pothole"
+      }
+    }
+  },
+  "dataset_audit": null,
+  "checked_directories": [
+    "C:\\Users\\ASUS\\OneDrive\\Masaüstü\\goruntuProje2\\data\\datasets",
+    "C:\\Users\\ASUS\\OneDrive\\Masaüstü\\goruntuProje2\\training\\datasets"
+  ],
+  "notes": [
+    "Çalışma alanında YOLO formatlı etiketli RDD2022 veri seti (data.yaml) bulunmadı.",
+    "Veri seti büyük (12.36 GB) olduğu için otomatik indirme yapılmadı.",
+    "Önce resmi Figshare/CRDDC kaynağı indirildikten sonra `prepare_rdd2022.py` ile YOLO formatına çevrilip `run_dataset_audit.py --data ...` çalıştırılmalıdır."
+  ],
+  "preparation_summary": null
+}
