@@ -163,7 +163,7 @@ export function getMe(): Promise<UserPublic> {
 
 export interface CreateAnalysisParams {
   file: File;
-  sourceType: "IMAGE" | "VIDEO";
+  sourceType: "IMAGE" | "VIDEO" | "DEMO";
   confidenceThreshold?: number;
   latitude?: number;
   longitude?: number;

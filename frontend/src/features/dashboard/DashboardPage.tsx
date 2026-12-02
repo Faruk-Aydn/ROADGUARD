@@ -156,7 +156,12 @@ export function DashboardPage() {
       {s && (
         <>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <StatCard label="Toplam tespit" value={s.total} icon={Layers} hint={`${s.with_gps} kayıt GPS'li`} />
+            <StatCard
+              label="Toplam tespit"
+              value={s.total}
+              icon={Layers}
+              hint={`${s.with_gps} kayıt GPS'li${s.demo_count ? ` · ${s.demo_count} DEMO kaydı dahil` : ""}`}
+            />
             <StatCard
               label="Açık kritik hasar"
               value={s.critical_open}

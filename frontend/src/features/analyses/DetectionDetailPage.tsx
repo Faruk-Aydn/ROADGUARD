@@ -5,7 +5,7 @@ import { ArrowLeft, CheckCircle2, ClipboardList, MessageSquarePlus, XCircle, Wre
 
 import { ErrorState } from "../../components/feedback/ErrorState";
 import { LoadingState } from "../../components/feedback/LoadingState";
-import { PriorityBadge, StatusBadge, type DetectionStatusValue } from "../../components/ui/Badge";
+import { DemoBadge, PriorityBadge, StatusBadge, type DetectionStatusValue } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { Card, CardDescription, CardHeader, CardTitle } from "../../components/ui/Card";
 import { ConfirmDialog } from "../../components/ui/ConfirmDialog";
@@ -212,6 +212,7 @@ export function DetectionDetailPage() {
                 <CardDescription>{RAW_CLASS_LABELS[det.raw_class_name] ?? det.raw_class_name}</CardDescription>
               </div>
               <div className="flex items-center gap-2">
+                {det.source_type === "DEMO" && <DemoBadge />}
                 <PriorityBadge priority={det.priority_level} />
                 <StatusBadge status={det.status} />
               </div>

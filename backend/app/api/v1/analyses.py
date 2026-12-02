@@ -175,7 +175,7 @@ def create_analysis(
     db: Annotated[Session, Depends(get_db)],
     analysis_service: Annotated[AnalysisService, Depends(get_analysis_service)],
     file: Annotated[UploadFile, File(...)],
-    source_type: Annotated[Literal["IMAGE", "VIDEO"], Form(...)],
+    source_type: Annotated[Literal["IMAGE", "VIDEO", "DEMO"], Form(...)],
     confidence_threshold: Annotated[float, Form()] = 0.35,
     latitude: Annotated[float | None, Form(ge=-90.0, le=90.0)] = None,
     longitude: Annotated[float | None, Form(ge=-180.0, le=180.0)] = None,

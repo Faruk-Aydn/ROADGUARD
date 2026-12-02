@@ -89,12 +89,14 @@ class AnalysisService:
                 message=f"Geçersiz kaynak türü: {source_type}.",
             ) from exc
 
-        if kind not in {SourceType.IMAGE, SourceType.VIDEO}:
+        if kind not in {SourceType.IMAGE, SourceType.VIDEO, SourceType.DEMO}:
             raise AppError(
                 status_code=400,
                 code="UNSUPPORTED_SOURCE_TYPE",
-                message="Yalnızca IMAGE veya VIDEO analizleri kuyruğa alınabilir.",
+                message="Yalnızca IMAGE, VIDEO veya DEMO analizleri kuyruğa alınabilir.",
             )
+        # DEMO is a video file explicitly labeled as sample/presentation material.
+        storage_kind = SourceType.VIDEO if kind == SourceType.DEMO else kind
 
         if not (0.0 < confidence_threshold <= 1.0):
             raise AppError(
@@ -139,7 +141,7 @@ class AnalysisService:
             stored = self._storage.store_upload(
                 file_stream,
                 original_filename=original_filename,
-                source_type=kind,
+                source_type=storage_kind,
                 user_id=user.id,
                 session_id=session.id,
                 content_type=content_type,

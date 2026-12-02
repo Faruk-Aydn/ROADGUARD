@@ -106,6 +106,7 @@ export function AnalysesPage() {
   const queryClient = useQueryClient();
 
   const [sourceType, setSourceType] = useState<"IMAGE" | "VIDEO">("IMAGE");
+  const [isDemo, setIsDemo] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [confidence, setConfidence] = useState<string>("0.35");
   const [latitude, setLatitude] = useState("");
@@ -207,7 +208,7 @@ export function AnalysesPage() {
 
     uploadMutation.mutate({
       file: selectedFile,
-      sourceType,
+      sourceType: sourceType === "VIDEO" && isDemo ? "DEMO" : sourceType,
       confidenceThreshold: parsedConf,
       latitude: lat,
       longitude: lon,
@@ -269,6 +270,20 @@ export function AnalysesPage() {
                   ? `Desteklenen formatlar: ${ALLOWED_IMAGE_EXTS.join(", ")} • Maks. ${IMAGE_LIMIT_MB} MB`
                   : `Desteklenen formatlar: ${ALLOWED_VIDEO_EXTS.join(", ")} • Maks. ${VIDEO_LIMIT_MB} MB`}
               </p>
+              {sourceType === "VIDEO" && (
+                <label className="mt-2 flex items-start gap-2 text-xs text-[var(--rg-text-primary)]">
+                  <input
+                    type="checkbox"
+                    checked={isDemo}
+                    onChange={(e) => setIsDemo(e.target.checked)}
+                    className="mt-0.5"
+                  />
+                  <span>
+                    <strong>DEMO olarak işaretle</strong> — örnek/sunum videosu. Analiz ve tespitler her
+                    yerde "DEMO" etiketiyle gösterilir.
+                  </span>
+                </label>
+              )}
             </div>
 
             <div>

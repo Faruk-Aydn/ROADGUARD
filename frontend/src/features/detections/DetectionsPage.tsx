@@ -6,7 +6,7 @@ import { FilterBar } from "../../components/data/FilterBar";
 import { EmptyState } from "../../components/feedback/EmptyState";
 import { ErrorState } from "../../components/feedback/ErrorState";
 import { LoadingState } from "../../components/feedback/LoadingState";
-import { PriorityBadge, StatusBadge } from "../../components/ui/Badge";
+import { DemoBadge, PriorityBadge, StatusBadge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { Card, CardDescription, CardHeader, CardTitle } from "../../components/ui/Card";
 import { useDetectionFilters } from "../../hooks/useDetectionFilters";
@@ -185,8 +185,9 @@ export function DetectionsPage() {
                       )}
                     </td>
                     <td className="px-4 py-2.5">
-                      <p className="font-semibold text-[var(--rg-text-primary)]">
+                      <p className="flex items-center gap-1.5 font-semibold text-[var(--rg-text-primary)]">
                         {DAMAGE_TYPE_LABELS[d.damage_type] ?? d.damage_type}
+                        {d.source_type === "DEMO" && <DemoBadge />}
                       </p>
                       <p className="text-xs text-[var(--rg-text-secondary)]">
                         #{d.id} · {RAW_CLASS_LABELS[d.raw_class_name] ?? d.raw_class_name}

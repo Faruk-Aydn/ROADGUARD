@@ -38,6 +38,7 @@ export interface DashboardSummary {
   with_gps: number;
   without_gps: number;
   avg_confidence: number | null;
+  demo_count: number;
   recent: DetectionListItem[];
   critical: DetectionListItem[];
 }

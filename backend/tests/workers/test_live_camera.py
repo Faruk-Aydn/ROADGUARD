@@ -272,3 +272,45 @@ def test_live_api_start_pause_status_and_mjpeg(
 
         stopped = client.post(f"/api/v1/analyses/{sid}/cancel", headers=headers)
         assert stopped.status_code == 200 and stopped.json()["cancel_requested"] is True
+
+
+def test_demo_video_upload_is_processed_and_labeled_demo(
+    db_factory: sessionmaker[Session], tmp_path: Path
+) -> None:
+    import io
+
+    from app.models.enums import SourceType
+    from tests.workers.test_vision_worker import _avi_bytes
+
+    storage = StorageService(tmp_path / "storage", min_free_disk_bytes=0)
+    queue = JobQueueService()
+    with db_factory() as db:
+        user = _user(db)
+        session = AnalysisService(storage, queue).create_analysis(
+            db,
+            user=user,
+            file_stream=io.BytesIO(_avi_bytes(tmp_path / "demo.avi", frame_count=8)),
+            original_filename="sunum.avi",
+            source_type=SourceType.DEMO,
+            content_type="video/x-msvideo",
+        )
+        assert session.source_type == "DEMO"
+
+    worker = VisionWorker(
+        db_factory,
+        queue,
+        VisionAdapter(storage, detector=_FakeWorkerDetector()),
+        worker_id="worker-demo",
+        result_handler=lambda db, s, r: _persist(db, s, r, storage),
+    )
+    try:
+        worker.startup()
+        assert worker.process_next_job() is True
+    finally:
+        worker.close()
+
+    with db_factory() as db:
+        rows = list(
+            db.execute(select(Detection).where(Detection.session_id == session.id)).scalars()
+        )
+    assert rows and all(d.source_type == "DEMO" for d in rows)

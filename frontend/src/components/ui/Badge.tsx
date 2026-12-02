@@ -84,3 +84,15 @@ export function RoleBadge({ role }: { role: UserRole }) {
     </span>
   );
 }
+
+/** Marks sample/presentation data so it is never mistaken for real field detections. */
+export function DemoBadge() {
+  return (
+    <span
+      title="Örnek/sunum verisi"
+      className="inline-flex items-center rounded border border-amber-300 bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-amber-800"
+    >
+      DEMO
+    </span>
+  );
+}

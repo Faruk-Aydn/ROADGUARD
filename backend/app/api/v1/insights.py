@@ -36,6 +36,7 @@ class DashboardSummaryResponse(BaseModel):
     with_gps: int
     without_gps: int
     avg_confidence: float | None
+    demo_count: int
     recent: list[DetectionListItemResponse]
     critical: list[DetectionListItemResponse]
 
@@ -131,6 +132,13 @@ def get_dashboard_summary(
         with_gps=with_gps,
         without_gps=total - with_gps,
         avg_confidence=round(float(avg_conf), 4) if avg_conf is not None else None,
+        demo_count=int(
+            db.execute(
+                select(func.count(Detection.id)).where(
+                    *conditions, Detection.source_type == "DEMO"
+                )
+            ).scalar_one()
+        ),
         recent=_detection_items(db, conditions, "detected_at", 5),
         critical=_detection_items(db, critical_conditions, "priority_score", 5),
     )
