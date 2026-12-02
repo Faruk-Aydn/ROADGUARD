@@ -1,0 +1,630 @@
+{
+  "generated_at_utc": "2026-12-01T18:42:12.275595+00:00",
+  "weights_sha256": "94945fc2d4fe22f6c846109030e90411d342fafd86e63c7ac0aa396e364dfc55",
+  "original_baseline": {
+    "validation_standard": {
+      "split": "val",
+      "conf": 0.001,
+      "iou": 0.45,
+      "imgsz": 640,
+      "batch": 8,
+      "device": "cuda:0",
+      "precision": 0.5079,
+      "recall": 0.4497,
+      "f1": 0.477,
+      "map50": 0.4804,
+      "map50_95": 0.2536,
+      "total_tp": 5313,
+      "total_fp": 117314,
+      "total_fn": 1618,
+      "speed_ms": {
+        "preprocess": 1.106,
+        "inference": 14.124,
+        "loss": 0.002,
+        "postprocess": 1.526
+      },
+      "per_class": [
+        {
+          "class_id": 0,
+          "class_name": "longitudinal_crack",
+          "precision": 0.6508,
+          "recall": 0.5652,
+          "f1": 0.605,
+          "ap50": 0.6059,
+          "ap50_95": 0.3301,
+          "tp": 3048,
+          "fp": 63860,
+          "fn": 542
+        },
+        {
+          "class_id": 1,
+          "class_name": "transverse_crack",
+          "precision": 0.6628,
+          "recall": 0.6014,
+          "f1": 0.6306,
+          "ap50": 0.6214,
+          "ap50_95": 0.3037,
+          "tp": 1282,
+          "fp": 24905,
+          "fn": 183
+        },
+        {
+          "class_id": 2,
+          "class_name": "alligator_crack",
+          "precision": 0.7001,
+          "recall": 0.6259,
+          "f1": 0.6609,
+          "ap50": 0.6929,
+          "ap50_95": 0.3799,
+          "tp": 924,
+          "fp": 19065,
+          "fn": 140
+        },
+        {
+          "class_id": 3,
+          "class_name": "pothole",
+          "precision": 0.0179,
+          "recall": 0.0062,
+          "f1": 0.0092,
+          "ap50": 0.0016,
+          "ap50_95": 0.0007,
+          "tp": 59,
+          "fp": 9484,
+          "fn": 753
+        }
+      ],
+      "plots": {
+        "confusion_matrix": "C:\\Users\\ASUS\\OneDrive\\Masaüstü\\goruntuProje2\\docs\\reports\\a6-3\\confusion_matrix.png",
+        "normalized_confusion_matrix": "C:\\Users\\ASUS\\OneDrive\\Masaüstü\\goruntuProje2\\docs\\reports\\a6-3\\normalized_confusion_matrix.png",
+        "pr_curve": "C:\\Users\\ASUS\\OneDrive\\Masaüstü\\goruntuProje2\\docs\\reports\\a6-3\\pr_curve.png",
+        "f1_curve": "C:\\Users\\ASUS\\OneDrive\\Masaüstü\\goruntuProje2\\docs\\reports\\a6-3\\f1_curve.png",
+        "precision_recall_curve": "C:\\Users\\ASUS\\OneDrive\\Masaüstü\\goruntuProje2\\docs\\reports\\a6-3\\precision_recall_curve.png"
+      }
+    },
+    "validation_production_conf_035": {
+      "split": "val",
+      "conf": 0.35,
+      "iou": 0.45,
+      "imgsz": 640,
+      "batch": 8,
+      "device": "cuda:0",
+      "precision": 0.5889,
+      "recall": 0.3703,
+      "f1": 0.4547,
+      "map50": 0.332,
+      "map50_95": 0.192,
+      "total_tp": 2944,
+      "total_fp": 1070,
+      "total_fn": 3987,
+      "speed_ms": {
+        "preprocess": 1.042,
+        "inference": 14.666,
+        "loss": 0.002,
+        "postprocess": 0.869
+      },
+      "per_class": [
+        {
+          "class_id": 0,
+          "class_name": "longitudinal_crack",
+          "precision": 0.7599,
+          "recall": 0.4716,
+          "f1": 0.582,
+          "ap50": 0.4238,
+          "ap50_95": 0.252,
+          "tp": 1690,
+          "fp": 538,
+          "fn": 1900
+        },
+        {
+          "class_id": 1,
+          "class_name": "transverse_crack",
+          "precision": 0.7594,
+          "recall": 0.4696,
+          "f1": 0.5803,
+          "ap50": 0.4078,
+          "ap50_95": 0.2204,
+          "tp": 687,
+          "fp": 219,
+          "fn": 778
+        },
+        {
+          "class_id": 2,
+          "class_name": "alligator_crack",
+          "precision": 0.808,
+          "recall": 0.5338,
+          "f1": 0.6429,
+          "ap50": 0.4959,
+          "ap50_95": 0.2954,
+          "tp": 562,
+          "fp": 141,
+          "fn": 502
+        },
+        {
+          "class_id": 3,
+          "class_name": "pothole",
+          "precision": 0.0282,
+          "recall": 0.0062,
+          "f1": 0.0102,
+          "ap50": 0.0005,
+          "ap50_95": 0.0003,
+          "tp": 5,
+          "fp": 172,
+          "fn": 807
+        }
+      ],
+      "plots": {
+        "confusion_matrix": "C:\\Users\\ASUS\\OneDrive\\Masaüstü\\goruntuProje2\\docs\\reports\\a6-3\\prod_val_confusion_matrix.png",
+        "normalized_confusion_matrix": "C:\\Users\\ASUS\\OneDrive\\Masaüstü\\goruntuProje2\\docs\\reports\\a6-3\\prod_val_normalized_confusion_matrix.png",
+        "pr_curve": "C:\\Users\\ASUS\\OneDrive\\Masaüstü\\goruntuProje2\\docs\\reports\\a6-3\\prod_val_pr_curve.png",
+        "f1_curve": "C:\\Users\\ASUS\\OneDrive\\Masaüstü\\goruntuProje2\\docs\\reports\\a6-3\\prod_val_f1_curve.png"
+      }
+    },
+    "internal_test_standard": {
+      "split": "test",
+      "conf": 0.001,
+      "iou": 0.45,
+      "imgsz": 640,
+      "batch": 8,
+      "device": "cuda:0",
+      "precision": 0.5012,
+      "recall": 0.4616,
+      "f1": 0.4806,
+      "map50": 0.485,
+      "map50_95": 0.2548,
+      "total_tp": 5064,
+      "total_fp": 112569,
+      "total_fn": 1589,
+      "speed_ms": {
+        "preprocess": 1.163,
+        "inference": 14.991,
+        "loss": 0.002,
+        "postprocess": 1.712
+      },
+      "per_class": [
+        {
+          "class_id": 0,
+          "class_name": "longitudinal_crack",
+          "precision": 0.647,
+          "recall": 0.5936,
+          "f1": 0.6192,
+          "ap50": 0.6238,
+          "ap50_95": 0.3398,
+          "tp": 2848,
+          "fp": 60654,
+          "fn": 496
+        },
+        {
+          "class_id": 1,
+          "class_name": "transverse_crack",
+          "precision": 0.6222,
+          "recall": 0.6228,
+          "f1": 0.6225,
+          "ap50": 0.6274,
+          "ap50_95": 0.3178,
+          "tp": 1218,
+          "fp": 23975,
+          "fn": 171
+        },
+        {
+          "class_id": 2,
+          "class_name": "alligator_crack",
+          "precision": 0.7161,
+          "recall": 0.6229,
+          "f1": 0.6663,
+          "ap50": 0.6876,
+          "ap50_95": 0.3613,
+          "tp": 948,
+          "fp": 18575,
+          "fn": 134
+        },
+        {
+          "class_id": 3,
+          "class_name": "pothole",
+          "precision": 0.0197,
+          "recall": 0.0072,
+          "f1": 0.0105,
+          "ap50": 0.0012,
+          "ap50_95": 0.0004,
+          "tp": 50,
+          "fp": 9365,
+          "fn": 788
+        }
+      ],
+      "plots": {
+        "confusion_matrix": "C:\\Users\\ASUS\\OneDrive\\Masaüstü\\goruntuProje2\\docs\\reports\\a6-3\\internal_test_confusion_matrix.png",
+        "normalized_confusion_matrix": "C:\\Users\\ASUS\\OneDrive\\Masaüstü\\goruntuProje2\\docs\\reports\\a6-3\\internal_test_normalized_confusion_matrix.png",
+        "pr_curve": "C:\\Users\\ASUS\\OneDrive\\Masaüstü\\goruntuProje2\\docs\\reports\\a6-3\\internal_test_pr_curve.png",
+        "f1_curve": "C:\\Users\\ASUS\\OneDrive\\Masaüstü\\goruntuProje2\\docs\\reports\\a6-3\\internal_test_f1_curve.png"
+      }
+    },
+    "internal_test_production_conf_035": {
+      "split": "test",
+      "conf": 0.35,
+      "iou": 0.45,
+      "imgsz": 640,
+      "batch": 8,
+      "device": "cuda:0",
+      "precision": 0.5878,
+      "recall": 0.3674,
+      "f1": 0.4522,
+      "map50": 0.3332,
+      "map50_95": 0.1925,
+      "total_tp": 2815,
+      "total_fp": 1020,
+      "total_fn": 3838,
+      "speed_ms": {
+        "preprocess": 1.193,
+        "inference": 14.778,
+        "loss": 0.002,
+        "postprocess": 0.918
+      },
+      "per_class": [
+        {
+          "class_id": 0,
+          "class_name": "longitudinal_crack",
+          "precision": 0.7689,
+          "recall": 0.4827,
+          "f1": 0.5931,
+          "ap50": 0.4403,
+          "ap50_95": 0.2616,
+          "tp": 1606,
+          "fp": 493,
+          "fn": 1738
+        },
+        {
+          "class_id": 1,
+          "class_name": "transverse_crack",
+          "precision": 0.7494,
+          "recall": 0.4867,
+          "f1": 0.5901,
+          "ap50": 0.4306,
+          "ap50_95": 0.2395,
+          "tp": 672,
+          "fp": 230,
+          "fn": 717
+        },
+        {
+          "class_id": 2,
+          "class_name": "alligator_crack",
+          "precision": 0.8097,
+          "recall": 0.4954,
+          "f1": 0.6147,
+          "ap50": 0.4618,
+          "ap50_95": 0.2686,
+          "tp": 533,
+          "fp": 129,
+          "fn": 549
+        },
+        {
+          "class_id": 3,
+          "class_name": "pothole",
+          "precision": 0.0233,
+          "recall": 0.0048,
+          "f1": 0.008,
+          "ap50": 0.0003,
+          "ap50_95": 0.0001,
+          "tp": 4,
+          "fp": 168,
+          "fn": 834
+        }
+      ],
+      "plots": {
+        "confusion_matrix": "C:\\Users\\ASUS\\OneDrive\\Masaüstü\\goruntuProje2\\docs\\reports\\a6-3\\prod_internal_test_confusion_matrix.png",
+        "normalized_confusion_matrix": "C:\\Users\\ASUS\\OneDrive\\Masaüstü\\goruntuProje2\\docs\\reports\\a6-3\\prod_internal_test_normalized_confusion_matrix.png",
+        "pr_curve": "C:\\Users\\ASUS\\OneDrive\\Masaüstü\\goruntuProje2\\docs\\reports\\a6-3\\prod_internal_test_pr_curve.png",
+        "f1_curve": "C:\\Users\\ASUS\\OneDrive\\Masaüstü\\goruntuProje2\\docs\\reports\\a6-3\\prod_internal_test_f1_curve.png"
+      }
+    }
+  },
+  "leakage_sensitive_baseline": {
+    "exclusion_summary": {
+      "criteria": {
+        "same_country": true,
+        "dhash_hamming_lte": 6,
+        "gray64_pearson_r_gte": 0.85,
+        "gray64_mae_lte": 20.0
+      },
+      "train_total": 21662,
+      "val_original_total": 4641,
+      "val_excluded_unique": 420,
+      "val_retained_total": 4221,
+      "val_high_risk_pairs_vs_train": 826,
+      "internal_test_original_total": 4641,
+      "internal_test_excluded_unique": 472,
+      "internal_test_retained_total": 4169,
+      "internal_test_high_risk_pairs_vs_train_or_val": 992
+    },
+    "validation_standard": {
+      "split": "val",
+      "conf": 0.001,
+      "iou": 0.45,
+      "imgsz": 640,
+      "batch": 8,
+      "device": "cuda:0",
+      "precision": 0.5013,
+      "recall": 0.4481,
+      "f1": 0.4732,
+      "map50": 0.4762,
+      "map50_95": 0.2514,
+      "total_tp": 4878,
+      "total_fp": 108918,
+      "total_fn": 1473,
+      "speed_ms": {
+        "preprocess": 1.066,
+        "inference": 13.937,
+        "loss": 0.002,
+        "postprocess": 1.412
+      },
+      "per_class": [
+        {
+          "class_id": 0,
+          "class_name": "longitudinal_crack",
+          "precision": 0.6415,
+          "recall": 0.565,
+          "f1": 0.6008,
+          "ap50": 0.6001,
+          "ap50_95": 0.3254,
+          "tp": 2768,
+          "fp": 58619,
+          "fn": 496
+        },
+        {
+          "class_id": 1,
+          "class_name": "transverse_crack",
+          "precision": 0.6548,
+          "recall": 0.5974,
+          "f1": 0.6248,
+          "ap50": 0.6145,
+          "ap50_95": 0.3007,
+          "tp": 1191,
+          "fp": 23570,
+          "fn": 170
+        },
+        {
+          "class_id": 2,
+          "class_name": "alligator_crack",
+          "precision": 0.6906,
+          "recall": 0.6234,
+          "f1": 0.6553,
+          "ap50": 0.6884,
+          "ap50_95": 0.3786,
+          "tp": 863,
+          "fp": 17884,
+          "fn": 130
+        },
+        {
+          "class_id": 3,
+          "class_name": "pothole",
+          "precision": 0.0182,
+          "recall": 0.0068,
+          "f1": 0.0099,
+          "ap50": 0.0017,
+          "ap50_95": 0.0007,
+          "tp": 56,
+          "fp": 8845,
+          "fn": 677
+        }
+      ],
+      "plots": {}
+    },
+    "validation_production_conf_035": {
+      "split": "val",
+      "conf": 0.35,
+      "iou": 0.45,
+      "imgsz": 640,
+      "batch": 8,
+      "device": "cuda:0",
+      "precision": 0.5858,
+      "recall": 0.3664,
+      "f1": 0.4508,
+      "map50": 0.3259,
+      "map50_95": 0.1892,
+      "total_tp": 2676,
+      "total_fp": 998,
+      "total_fn": 3675,
+      "speed_ms": {
+        "preprocess": 1.024,
+        "inference": 14.113,
+        "loss": 0.002,
+        "postprocess": 0.707
+      },
+      "per_class": [
+        {
+          "class_id": 0,
+          "class_name": "longitudinal_crack",
+          "precision": 0.7564,
+          "recall": 0.4672,
+          "f1": 0.5776,
+          "ap50": 0.414,
+          "ap50_95": 0.2468,
+          "tp": 1524,
+          "fp": 492,
+          "fn": 1740
+        },
+        {
+          "class_id": 1,
+          "class_name": "transverse_crack",
+          "precision": 0.7524,
+          "recall": 0.46,
+          "f1": 0.5709,
+          "ap50": 0.3965,
+          "ap50_95": 0.2147,
+          "tp": 625,
+          "fp": 207,
+          "fn": 736
+        },
+        {
+          "class_id": 2,
+          "class_name": "alligator_crack",
+          "precision": 0.8049,
+          "recall": 0.5317,
+          "f1": 0.6404,
+          "ap50": 0.4924,
+          "ap50_95": 0.2947,
+          "tp": 522,
+          "fp": 134,
+          "fn": 471
+        },
+        {
+          "class_id": 3,
+          "class_name": "pothole",
+          "precision": 0.0294,
+          "recall": 0.0068,
+          "f1": 0.011,
+          "ap50": 0.0005,
+          "ap50_95": 0.0003,
+          "tp": 5,
+          "fp": 165,
+          "fn": 728
+        }
+      ],
+      "plots": {}
+    },
+    "internal_test_standard": {
+      "split": "test",
+      "conf": 0.001,
+      "iou": 0.45,
+      "imgsz": 640,
+      "batch": 8,
+      "device": "cuda:0",
+      "precision": 0.5,
+      "recall": 0.4624,
+      "f1": 0.4805,
+      "map50": 0.4828,
+      "map50_95": 0.2515,
+      "total_tp": 4666,
+      "total_fp": 103936,
+      "total_fn": 1435,
+      "speed_ms": {
+        "preprocess": 1.036,
+        "inference": 14.365,
+        "loss": 0.001,
+        "postprocess": 1.28
+      },
+      "per_class": [
+        {
+          "class_id": 0,
+          "class_name": "longitudinal_crack",
+          "precision": 0.6378,
+          "recall": 0.5962,
+          "f1": 0.6163,
+          "ap50": 0.6189,
+          "ap50_95": 0.334,
+          "tp": 2604,
+          "fp": 55446,
+          "fn": 467
+        },
+        {
+          "class_id": 1,
+          "class_name": "transverse_crack",
+          "precision": 0.6179,
+          "recall": 0.622,
+          "f1": 0.6199,
+          "ap50": 0.6214,
+          "ap50_95": 0.3118,
+          "tp": 1157,
+          "fp": 22718,
+          "fn": 163
+        },
+        {
+          "class_id": 2,
+          "class_name": "alligator_crack",
+          "precision": 0.7236,
+          "recall": 0.6231,
+          "f1": 0.6696,
+          "ap50": 0.6895,
+          "ap50_95": 0.3596,
+          "tp": 859,
+          "fp": 17186,
+          "fn": 124
+        },
+        {
+          "class_id": 3,
+          "class_name": "pothole",
+          "precision": 0.0208,
+          "recall": 0.0083,
+          "f1": 0.0119,
+          "ap50": 0.0013,
+          "ap50_95": 0.0005,
+          "tp": 46,
+          "fp": 8586,
+          "fn": 681
+        }
+      ],
+      "plots": {}
+    },
+    "internal_test_production_conf_035": {
+      "split": "test",
+      "conf": 0.35,
+      "iou": 0.45,
+      "imgsz": 640,
+      "batch": 8,
+      "device": "cuda:0",
+      "precision": 0.5894,
+      "recall": 0.3636,
+      "f1": 0.4497,
+      "map50": 0.3283,
+      "map50_95": 0.1881,
+      "total_tp": 2577,
+      "total_fp": 944,
+      "total_fn": 3524,
+      "speed_ms": {
+        "preprocess": 1.177,
+        "inference": 14.705,
+        "loss": 0.002,
+        "postprocess": 0.836
+      },
+      "per_class": [
+        {
+          "class_id": 0,
+          "class_name": "longitudinal_crack",
+          "precision": 0.7647,
+          "recall": 0.4793,
+          "f1": 0.5893,
+          "ap50": 0.4304,
+          "ap50_95": 0.2555,
+          "tp": 1464,
+          "fp": 461,
+          "fn": 1607
+        },
+        {
+          "class_id": 1,
+          "class_name": "transverse_crack",
+          "precision": 0.7503,
+          "recall": 0.4803,
+          "f1": 0.5857,
+          "ap50": 0.4276,
+          "ap50_95": 0.2339,
+          "tp": 630,
+          "fp": 215,
+          "fn": 690
+        },
+        {
+          "class_id": 2,
+          "class_name": "alligator_crack",
+          "precision": 0.818,
+          "recall": 0.4893,
+          "f1": 0.6123,
+          "ap50": 0.4548,
+          "ap50_95": 0.2629,
+          "tp": 479,
+          "fp": 109,
+          "fn": 504
+        },
+        {
+          "class_id": 3,
+          "class_name": "pothole",
+          "precision": 0.0245,
+          "recall": 0.0055,
+          "f1": 0.009,
+          "ap50": 0.0003,
+          "ap50_95": 0.0001,
+          "tp": 4,
+          "fp": 159,
+          "fn": 723
+        }
+      ],
+      "plots": {}
+    }
+  }
+}

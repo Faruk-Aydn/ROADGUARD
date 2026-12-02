@@ -1,0 +1,50 @@
+{
+  "generated_at_utc": "2026-12-01T18:42:12.275595+00:00",
+  "weights_path": "C:\\Users\\ASUS\\OneDrive\\Masaüstü\\goruntuProje2\\models\\weights\\rdd2022-yolov8s.pt",
+  "weights_sha256": "94945fc2d4fe22f6c846109030e90411d342fafd86e63c7ac0aa396e364dfc55",
+  "architecture": "DetectionModel",
+  "parameter_count": 11137148,
+  "class_names": {
+    "0": "longitudinal_crack",
+    "1": "transverse_crack",
+    "2": "alligator_crack",
+    "3": "pothole"
+  },
+  "dataset_yaml": "C:\\RoadGuardData\\RDD2022\\prepared\\rdd2022_yolo\\data.yaml",
+  "production_config": {
+    "device": "auto",
+    "confidence_threshold": 0.35,
+    "iou_threshold": 0.45,
+    "min_track_frames": 3,
+    "target_width": 1280,
+    "target_height": 720,
+    "imgsz": 640
+  },
+  "evaluation_settings": {
+    "imgsz": 640,
+    "iou": 0.45,
+    "batch": 8,
+    "workers": 2,
+    "device": "cuda:0",
+    "standard_curve_conf": 0.001,
+    "production_operating_conf": 0.35,
+    "error_analysis_low_conf": 0.15
+  },
+  "leakage_sensitive_exclusions": {
+    "criteria": {
+      "same_country": true,
+      "dhash_hamming_lte": 6,
+      "gray64_pearson_r_gte": 0.85,
+      "gray64_mae_lte": 20.0
+    },
+    "train_total": 21662,
+    "val_original_total": 4641,
+    "val_excluded_unique": 420,
+    "val_retained_total": 4221,
+    "val_high_risk_pairs_vs_train": 826,
+    "internal_test_original_total": 4641,
+    "internal_test_excluded_unique": 472,
+    "internal_test_retained_total": 4169,
+    "internal_test_high_risk_pairs_vs_train_or_val": 992
+  }
+}

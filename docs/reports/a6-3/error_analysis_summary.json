@@ -1,0 +1,170 @@
+{
+  "prod_conf_threshold": 0.35,
+  "low_conf_threshold": 0.15,
+  "match_iou": 0.5,
+  "totals": {
+    "images_evaluated": 4641,
+    "gt_boxes": 6931,
+    "prod_predictions": 3624,
+    "low_conf_predictions": 3572,
+    "tp": 2704,
+    "fp": 853,
+    "misclassifications": 67,
+    "low_conf_recovered": 1168,
+    "missed_fn_even_at_low_conf": 2992
+  },
+  "per_class": {
+    "longitudinal_crack": {
+      "gt": 3590,
+      "fn_at_prod": 2051,
+      "tp": 1539,
+      "low_conf_near_miss": 670,
+      "fp": 432
+    },
+    "transverse_crack": {
+      "gt": 1465,
+      "fn_at_prod": 831,
+      "fp": 163,
+      "tp": 634,
+      "low_conf_near_miss": 325
+    },
+    "alligator_crack": {
+      "gt": 1064,
+      "fn_at_prod": 537,
+      "low_conf_near_miss": 172,
+      "fp": 103,
+      "tp": 527
+    },
+    "pothole": {
+      "fp": 155,
+      "gt": 812,
+      "fn_at_prod": 808,
+      "low_conf_near_miss": 1,
+      "tp": 4
+    }
+  },
+  "misclassification_pairs": {
+    "alligator_crack->longitudinal_crack": 20,
+    "longitudinal_crack->transverse_crack": 14,
+    "longitudinal_crack->alligator_crack": 10,
+    "alligator_crack->transverse_crack": 5,
+    "pothole->longitudinal_crack": 5,
+    "pothole->alligator_crack": 4,
+    "alligator_crack->pothole": 4,
+    "transverse_crack->longitudinal_crack": 3,
+    "transverse_crack->pothole": 1,
+    "longitudinal_crack->pothole": 1
+  },
+  "by_size_bucket": {
+    "large": {
+      "gt_boxes": 1466,
+      "tp_at_prod": 957,
+      "recall_at_prod": 0.6528
+    },
+    "medium": {
+      "gt_boxes": 2534,
+      "tp_at_prod": 1089,
+      "recall_at_prod": 0.4298
+    },
+    "small": {
+      "gt_boxes": 2931,
+      "tp_at_prod": 658,
+      "recall_at_prod": 0.2245
+    }
+  },
+  "by_crowd_bucket": {
+    "crowded_or_overlapping": {
+      "gt_boxes": 3266,
+      "tp_at_prod": 931,
+      "recall_at_prod": 0.2851
+    },
+    "isolated": {
+      "gt_boxes": 3665,
+      "tp_at_prod": 1773,
+      "recall_at_prod": 0.4838
+    }
+  },
+  "by_lighting_bucket": {
+    "bright_glare": {
+      "gt_boxes": 759,
+      "tp_at_prod": 326,
+      "recall_at_prod": 0.4295
+    },
+    "dark_shadow": {
+      "gt_boxes": 179,
+      "tp_at_prod": 52,
+      "recall_at_prod": 0.2905
+    },
+    "normal": {
+      "gt_boxes": 5993,
+      "tp_at_prod": 2326,
+      "recall_at_prod": 0.3881
+    }
+  },
+  "saved_samples": [
+    {
+      "class_name": "longitudinal_crack",
+      "kind": "success",
+      "source_image": "Norway_004025.jpg",
+      "mean_luma": 188.9,
+      "note": "TP conf=0.875, IoU=0.95",
+      "output_file": "C:\\Users\\ASUS\\OneDrive\\Masaüstü\\goruntuProje2\\docs\\reports\\a6-3\\error_samples\\longitudinal_crack_success_Norway_004025.jpg"
+    },
+    {
+      "class_name": "longitudinal_crack",
+      "kind": "failure",
+      "source_image": "Norway_007081.jpg",
+      "mean_luma": 148.6,
+      "note": "misses=16, miscls=0, fp=2",
+      "output_file": "C:\\Users\\ASUS\\OneDrive\\Masaüstü\\goruntuProje2\\docs\\reports\\a6-3\\error_samples\\longitudinal_crack_failure_Norway_007081.jpg"
+    },
+    {
+      "class_name": "transverse_crack",
+      "kind": "success",
+      "source_image": "China_Drone_000543.jpg",
+      "mean_luma": 157.8,
+      "note": "TP conf=0.832, IoU=0.83",
+      "output_file": "C:\\Users\\ASUS\\OneDrive\\Masaüstü\\goruntuProje2\\docs\\reports\\a6-3\\error_samples\\transverse_crack_success_China_Drone_000543.jpg"
+    },
+    {
+      "class_name": "transverse_crack",
+      "kind": "failure",
+      "source_image": "Japan_006025.jpg",
+      "mean_luma": 116.7,
+      "note": "misses=6, miscls=0, fp=1",
+      "output_file": "C:\\Users\\ASUS\\OneDrive\\Masaüstü\\goruntuProje2\\docs\\reports\\a6-3\\error_samples\\transverse_crack_failure_Japan_006025.jpg"
+    },
+    {
+      "class_name": "alligator_crack",
+      "kind": "success",
+      "source_image": "India_007999.jpg",
+      "mean_luma": 128.8,
+      "note": "TP conf=0.892, IoU=0.79",
+      "output_file": "C:\\Users\\ASUS\\OneDrive\\Masaüstü\\goruntuProje2\\docs\\reports\\a6-3\\error_samples\\alligator_crack_success_India_007999.jpg"
+    },
+    {
+      "class_name": "alligator_crack",
+      "kind": "failure",
+      "source_image": "Japan_011903.jpg",
+      "mean_luma": 136.7,
+      "note": "misses=4, miscls=0, fp=0",
+      "output_file": "C:\\Users\\ASUS\\OneDrive\\Masaüstü\\goruntuProje2\\docs\\reports\\a6-3\\error_samples\\alligator_crack_failure_Japan_011903.jpg"
+    },
+    {
+      "class_name": "pothole",
+      "kind": "success",
+      "source_image": "Japan_012309.jpg",
+      "mean_luma": 59.1,
+      "note": "TP conf=0.408, IoU=0.67",
+      "output_file": "C:\\Users\\ASUS\\OneDrive\\Masaüstü\\goruntuProje2\\docs\\reports\\a6-3\\error_samples\\pothole_success_Japan_012309.jpg"
+    },
+    {
+      "class_name": "pothole",
+      "kind": "failure",
+      "source_image": "Norway_004891.jpg",
+      "mean_luma": 123.1,
+      "note": "misses=9, miscls=0, fp=0",
+      "output_file": "C:\\Users\\ASUS\\OneDrive\\Masaüstü\\goruntuProje2\\docs\\reports\\a6-3\\error_samples\\pothole_failure_Norway_004891.jpg"
+    }
+  ]
+}
