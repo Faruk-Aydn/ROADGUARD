@@ -136,6 +136,12 @@ def test_camera_stop_completes_and_persists_while_publishing_frames(
                 ctl.commit()
         if frame_no == 5:
             published["t5"] = time.monotonic()
+        if frame_no == 10:
+            with db_factory() as ctl:
+                published["persisted_before_stop"] = ctl.execute(
+                    text("SELECT count(*) FROM detections WHERE session_id = :id"),
+                    {"id": session_id},
+                ).scalar_one()
         if frame_no == 12:
             with db_factory() as ctl:
                 ctl.execute(
@@ -168,6 +174,7 @@ def test_camera_stop_completes_and_persists_while_publishing_frames(
         heartbeat_every_n_frames=2,
         live_store=live_store,
         live_max_fps=1000.0,
+        checkpoint_interval_seconds=0.0,
         result_handler=lambda db, s, r: _persist(db, s, r, storage),
     )
     try:
@@ -176,6 +183,9 @@ def test_camera_stop_completes_and_persists_while_publishing_frames(
     finally:
         worker.close()
         resumer.join()
+
+    # Camera events are checkpointed while running, not only when stopped.
+    assert int(published["persisted_before_stop"]) >= 1
 
     frame = published["frame"]
     assert frame is not None and frame[1][:2] == b"\xff\xd8"  # real JPEG from annotated frame

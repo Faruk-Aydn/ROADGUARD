@@ -109,3 +109,5 @@ class FrameResult:
     metrics: FrameMetrics
     new_events: tuple[DamageEvent, ...]
     annotated_image: Any = None
+    # RecordedEvent objects (event + saved evidence paths) emitted on this frame.
+    new_records: tuple[Any, ...] = ()

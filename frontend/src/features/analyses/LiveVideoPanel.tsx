@@ -183,7 +183,7 @@ export function LiveVideoPanel({ session }: { session: AnalysisSessionItem }) {
           )}
           {isCamera && (
             <p className="mt-3 text-xs text-[var(--rg-text-secondary)]">
-              Tespitler "Durdur ve Kaydet" ile oturum kapatıldığında veritabanına yazılır.
+              Tespitler yaklaşık 15 saniyede bir veritabanına kaydedilir; "Durdur ve Kaydet" kalanları yazar.
             </p>
           )}
         </Card>

@@ -192,6 +192,7 @@ class VisionPipeline:
                         metrics=frame_metrics,
                     )
 
+                    frame_records: list[RecordedEvent] = []
                     for event in new_events:
                         evidence = (
                             self._evidence_writer.write(
@@ -203,7 +204,9 @@ class VisionPipeline:
                             if self._evidence_writer is not None
                             else None
                         )
-                        recorded_events.append(RecordedEvent(event=event, evidence=evidence))
+                        record = RecordedEvent(event=event, evidence=evidence)
+                        recorded_events.append(record)
+                        frame_records.append(record)
 
                     total_frames += 1
                     det_count = len(detections_tuple)
@@ -217,6 +220,7 @@ class VisionPipeline:
                         metrics=frame_metrics,
                         new_events=tuple(new_events),
                         annotated_image=annotated_image,
+                        new_records=tuple(frame_records),
                     )
                     if on_frame is not None:
                         on_frame(frame_result)

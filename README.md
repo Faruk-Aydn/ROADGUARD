@@ -84,7 +84,7 @@ Bu sorunu gidermek için ince ayar deneyleri yapılıyor (E1 tamamlandı, E2 sü
 
 - **Çukur tespiti:** Üretimdeki baseline ağırlık çukurları güvenilir biçimde tespit edemez. İnce ayarlı model doğrulanıp devreye alınana kadar çukur sonuçları gösterim amaçlıdır.
 - **Konum:** Kamera kendi başına GPS sağlamaz. Konum, yüklemede girilen koordinattan veya görselin EXIF verisinden gelir ve oturumdaki tüm tespitlere *yaklaşık araç konumu* olarak uygulanır. Kare bazlı GPX/NMEA eşlemesi henüz yoktur. Konumsuz kayıtlara koordinat uydurulmaz; bu kayıtlar haritada değil, ayrı listede görünür.
-- **Canlı kamera:** Aynı anda tek kamera oturumu çalışabilir. Kamera oturumunun tespitleri "Durdur ve Kaydet" ile oturum kapatıldığında veritabanına yazılır; o ana kadar canlı panelde görünür.
+- **Canlı kamera:** Aynı anda tek kamera oturumu çalışabilir. Tespitler yaklaşık 15 saniyede bir veritabanına kaydedilir; bu nedenle beklenmedik bir kapanmada en fazla son birkaç saniyelik olay kaybolur.
 - **Derinlik ve alan:** Tek RGB görüntüden gerçek derinlik veya alan ölçülemez. Büyüklük puanı, bounding box'ın kareye oranından türetilen göreli bir değerdir.
 - **Öncelik puanı** açıklanabilir bir karar destek skorudur; mühendislik değerlendirmesinin yerini tutmaz. Güven skoru önceliğe dahil edilmez.
 - PDF rapor, mobil uygulama ve gelişmiş kullanıcı yönetimi ekranı kapsam dışıdır.

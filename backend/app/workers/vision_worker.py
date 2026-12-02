@@ -21,6 +21,7 @@ from roadguard_vision.errors import (
     ModelUnavailableError,
     SourceOpenError,
 )
+from roadguard_vision.pipeline.pipeline import RecordedEvent
 from roadguard_vision.types import FrameResult
 from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -181,6 +182,7 @@ class VisionWorker:
         live_max_fps: float = 12.0,
         live_max_width: int = 960,
         discard_inputs: bool = False,
+        checkpoint_interval_seconds: float = 15.0,
     ) -> None:
         if poll_interval_seconds <= 0:
             raise ValueError("poll_interval_seconds must be positive.")
@@ -202,6 +204,7 @@ class VisionWorker:
         self._live_min_interval = 1.0 / live_max_fps if live_max_fps > 0 else 0.0
         self._live_max_width = live_max_width
         self._discard_inputs = discard_inputs
+        self._checkpoint_interval = checkpoint_interval_seconds
         self._last_busy_heartbeat_ts = 0.0
 
         self._shutdown_event = threading.Event()
@@ -406,10 +409,65 @@ class VisionWorker:
                     pass
             live.publish_paused(False)
 
+        pending_records: list[RecordedEvent] = []
+        last_checkpoint_ts = time.monotonic()
+
+        def _checkpoint() -> None:
+            """Persist events gathered so far (camera sessions have no natural end)."""
+            nonlocal last_checkpoint_ts
+            last_checkpoint_ts = time.monotonic()
+            if not pending_records or self._result_handler is None or ownership_lost:
+                return
+            batch = tuple(pending_records)
+            try:
+                with self._session_factory() as cp_db:
+                    locked = cp_db.execute(
+                        select(AnalysisSession)
+                        .where(
+                            AnalysisSession.id == job.id,
+                            AnalysisSession.status == SessionStatus.PROCESSING.value,
+                            AnalysisSession.locked_by == self._worker_id,
+                        )
+                        .with_for_update()
+                    ).scalar_one_or_none()
+                    if locked is None:
+                        return
+                    self._result_handler(
+                        cp_db,
+                        locked,
+                        VisionExecutionResult(
+                            session_id=job.id,
+                            source_type=job.source_type,
+                            frames_processed=observed_frames,
+                            frames_with_detections=0,
+                            total_detections=len(batch),
+                            avg_fps=0.0,
+                            avg_inference_ms=0.0,
+                            avg_total_ms=0.0,
+                            cancelled=False,
+                            device=self._adapter.device,
+                            events=batch,
+                            evidence_root=None,
+                        ),
+                    )
+                    cp_db.commit()
+                del pending_records[: len(batch)]
+                logger.info("Checkpointed %d events for session_id=%s", len(batch), job.id)
+            except Exception as exc:  # noqa: BLE001 - retried at next checkpoint / final save
+                logger.warning(
+                    "Checkpoint failed for session_id=%s (%s); will retry.",
+                    job.id,
+                    type(exc).__name__,
+                )
+
         def _on_frame(frame_result: FrameResult) -> None:
             nonlocal observed_frames
             observed_frames = frame_result.packet.frame_index + 1
             live.publish(frame_result)
+            if graceful_stop:
+                pending_records.extend(frame_result.new_records)
+                if time.monotonic() - last_checkpoint_ts >= self._checkpoint_interval:
+                    _checkpoint()
             should_sync = (
                 observed_frames == 1 or observed_frames % self._heartbeat_every_n_frames == 0
             )
