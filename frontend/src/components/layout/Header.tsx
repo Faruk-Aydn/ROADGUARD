@@ -1,7 +1,10 @@
+import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { Bell, ChevronDown, LogOut, Menu, RefreshCw, User as UserIcon } from "lucide-react";
 
-import type { SystemHealthResponse } from "../../services/apiClient";
+import { DAMAGE_TYPE_LABELS, formatDateTime } from "../../lib/format";
+import { getDashboardSummary, type SystemHealthResponse } from "../../services/apiClient";
 import type { UserPublic } from "../../types/auth";
 import { EmptyState } from "../feedback/EmptyState";
 import { RoleBadge } from "../ui/Badge";
@@ -28,6 +31,15 @@ export function Header({
   onLogout,
 }: HeaderProps) {
   const [notifOpen, setNotifOpen] = useState(false);
+  // Open critical damage is the actionable alert for maintenance teams.
+  const alertsQuery = useQuery({
+    queryKey: ["dashboard", "summary", "alerts"],
+    queryFn: () => getDashboardSummary({ priority_level: "CRITICAL" }),
+    refetchInterval: 60_000,
+    retry: false,
+  });
+  const alertCount = alertsQuery.data?.critical_open ?? 0;
+  const alerts = alertsQuery.data?.critical ?? [];
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const headerActionsRef = useRef<HTMLDivElement>(null);
 
@@ -110,9 +122,14 @@ export function Header({
               setNotifOpen((prev) => !prev);
               setUserMenuOpen(false);
             }}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--rg-border)] bg-white text-[var(--rg-text-secondary)] hover:bg-slate-50 hover:text-[var(--rg-text-primary)]"
+            className="relative inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--rg-border)] bg-white text-[var(--rg-text-secondary)] hover:bg-slate-50 hover:text-[var(--rg-text-primary)]"
           >
             <Bell className="h-4 w-4" aria-hidden="true" />
+            {alertCount > 0 && (
+              <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#DC2626] px-1 text-[10px] font-bold text-white">
+                {alertCount > 99 ? "99+" : alertCount}
+              </span>
+            )}
           </button>
 
           {notifOpen && (
@@ -122,11 +139,42 @@ export function Header({
               className="absolute right-0 mt-2 w-72 rounded-[var(--rg-card-radius)] border border-[var(--rg-border)] bg-white p-3 shadow-lg sm:w-80"
             >
               <p className="mb-2 text-xs font-semibold text-[var(--rg-text-primary)]">Bildirimler</p>
-              <EmptyState
-                compact
-                title="Henüz yeni bildirim bulunmuyor"
-                description="Olay akışı ve bakım uyarıları sonraki aşamalarda burada listelenecektir."
-              />
+              {alerts.length === 0 ? (
+                <EmptyState
+                  compact
+                  title="Henüz yeni bildirim bulunmuyor"
+                  description="Bakım bekleyen kritik hasar yok."
+                />
+              ) : (
+                <>
+                  <p className="mb-2 text-xs text-[var(--rg-text-secondary)]">
+                    {alertCount} kritik hasar bakım bekliyor
+                  </p>
+                  <ul className="space-y-1.5">
+                    {alerts.map((d) => (
+                      <li key={d.id}>
+                        <Link
+                          to={`/detections/${d.id}`}
+                          onClick={() => setNotifOpen(false)}
+                          className="flex justify-between rounded-md border border-red-100 bg-red-50/60 px-2.5 py-1.5 text-xs hover:bg-red-50"
+                        >
+                          <span className="font-semibold text-[#991B1B]">
+                            #{d.id} {DAMAGE_TYPE_LABELS[d.damage_type] ?? d.damage_type}
+                          </span>
+                          <span className="text-[var(--rg-text-secondary)]">{formatDateTime(d.detected_at)}</span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                  <Link
+                    to="/detections?priority_level=CRITICAL&sort=priority_score:desc"
+                    onClick={() => setNotifOpen(false)}
+                    className="mt-2 block text-center text-xs font-semibold text-[var(--rg-blue)] hover:underline"
+                  >
+                    Tüm kritik hasarlar
+                  </Link>
+                </>
+              )}
             </div>
           )}
         </div>

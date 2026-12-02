@@ -46,18 +46,22 @@ describe("AppLayout", () => {
   beforeEach(() => {
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue(
-        new Response(
-          JSON.stringify({
-            status: "ok",
-            service: "roadguard-backend",
-            version: "0.1.0",
-            database: { status: "connected", detail: null },
-            timestamp_utc: "2026-11-30T15:00:00Z",
-          }),
-          { status: 200, headers: { "Content-Type": "application/json" } },
-        ),
-      ),
+      vi.fn(async (input: RequestInfo | URL) => {
+        const body = String(input).includes("/dashboard/summary")
+          ? { critical_open: 0, critical: [] }
+          : {
+              status: "ok",
+              service: "roadguard-backend",
+              version: "0.1.0",
+              database: { status: "connected", detail: null },
+              timestamp_utc: "2026-11-30T15:00:00Z",
+            };
+        // A fresh Response per call: bodies can only be read once.
+        return new Response(JSON.stringify(body), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }),
     );
   });
 
