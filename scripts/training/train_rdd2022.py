@@ -6,6 +6,7 @@ import argparse
 import hashlib
 import json
 import logging
+import os
 import re
 import sys
 from collections.abc import Callable
@@ -82,6 +83,7 @@ class TrainingConfig:
     seed: int
     deterministic: bool
     project_dir: str
+    train_manifest: str | None = None
 
 
 def resolve_repo_path(raw_path: str | Path, *, base_dir: Path = REPO_ROOT) -> Path:
@@ -164,6 +166,10 @@ def load_training_config(config_path: Path) -> TrainingConfig:
     if not re.fullmatch(r"[0-9a-f]{64}", expected_sha):
         raise ValueError("'expected_checkpoint_sha256' must be a 64-character hex SHA256 digest.")
 
+    raw_manifest = raw.get("train_manifest")
+    if raw_manifest is not None and (not isinstance(raw_manifest, str) or not raw_manifest.strip()):
+        raise ValueError("'train_manifest' must be a non-empty string path when provided.")
+
     return TrainingConfig(
         model_checkpoint=_require_non_empty_str(raw, "model_checkpoint"),
         expected_checkpoint_sha256=expected_sha,
@@ -191,6 +197,7 @@ def load_training_config(config_path: Path) -> TrainingConfig:
         seed=_require_int(raw, "seed", min_val=0),
         deterministic=_require_bool(raw, "deterministic"),
         project_dir=_require_non_empty_str(raw, "project_dir"),
+        train_manifest=raw_manifest.strip() if isinstance(raw_manifest, str) else None,
     )
 
 
@@ -332,12 +339,97 @@ def validate_dataset_and_splits(
     }
 
 
+def validate_train_manifest(
+    manifest_path: Path,
+    *,
+    expected_train_dir: Path,
+    dataset_root: Path,
+) -> dict[str, Any]:
+    """Validate an external train manifest `.txt` without allowing val/internal_test leakage."""
+    resolved_manifest = manifest_path.resolve()
+    if not resolved_manifest.is_file() or resolved_manifest.suffix.lower() != ".txt":
+        raise FileNotFoundError(f"Train manifest `.txt` file not found: {resolved_manifest}")
+    if not expected_train_dir.is_dir():
+        raise NotADirectoryError(
+            f"Train manifest requires directory train split, got: {expected_train_dir}"
+        )
+
+    raw_lines = [
+        ln.strip()
+        for ln in resolved_manifest.read_text(encoding="utf-8", errors="replace").splitlines()
+        if ln.strip()
+    ]
+    if not raw_lines:
+        raise ValueError(f"Train manifest is empty: {resolved_manifest}")
+
+    train_root = expected_train_dir.resolve()
+    ds_root = dataset_root.resolve()
+    labels_dir = (ds_root / "labels" / train_root.name).resolve()
+    if not labels_dir.is_dir():
+        raise FileNotFoundError(f"Expected train labels directory not found: {labels_dir}")
+
+    existing_images = {
+        entry.name
+        for entry in os.scandir(train_root)
+        if entry.is_file() and Path(entry.name).suffix.lower() in _IMAGE_EXTENSIONS
+    }
+    existing_label_stems = {
+        Path(entry.name).stem
+        for entry in os.scandir(labels_dir)
+        if entry.is_file() and entry.name.lower().endswith(".txt")
+    }
+
+    forbidden_parts = _FORBIDDEN_TRAIN_TOKENS | {"val"}
+    seen_unique: set[Path] = set()
+    for line in raw_lines:
+        cand = Path(line)
+        resolved_img = cand.resolve() if cand.is_absolute() else (resolved_manifest.parent / cand).resolve()
+        if resolved_img in seen_unique:
+            continue
+        seen_unique.add(resolved_img)
+
+        if not resolved_img.is_relative_to(train_root):
+            raise ValueError(
+                f"Manifest entry '{resolved_img}' escapes train split directory '{train_root}'."
+            )
+        rel_parts = {p.lower() for p in resolved_img.relative_to(ds_root).parts}
+        if rel_parts & forbidden_parts:
+            raise ValueError(
+                f"Manifest entry '{resolved_img}' references forbidden split path component."
+            )
+        if resolved_img.suffix.lower() not in _IMAGE_EXTENSIONS:
+            raise ValueError(f"Unsupported image extension in train manifest: {resolved_img}")
+        if resolved_img.parent == train_root:
+            if resolved_img.name not in existing_images:
+                raise FileNotFoundError(f"Manifest image missing on disk: {resolved_img}")
+            if resolved_img.stem not in existing_label_stems:
+                raise FileNotFoundError(
+                    f"Manifest label `.txt` missing for {resolved_img.name} in {labels_dir}"
+                )
+        else:
+            if not resolved_img.is_file():
+                raise FileNotFoundError(f"Manifest image missing on disk: {resolved_img}")
+            nested_lbl = ds_root / "labels" / resolved_img.relative_to(ds_root / "images").with_suffix(".txt")
+            if not nested_lbl.is_file():
+                raise FileNotFoundError(f"Manifest label `.txt` missing: {nested_lbl}")
+
+    total_entries = len(raw_lines)
+    unique_entries = len(seen_unique)
+    return {
+        "manifest_path": resolved_manifest,
+        "total_entries": total_entries,
+        "unique_entries": unique_entries,
+        "duplicate_entries": total_entries - unique_entries,
+    }
+
+
 def write_resolved_dataset_yaml(
     dataset_yaml_path: Path,
     output_yaml_path: Path,
     *,
     train_split: str,
     val_split: str,
+    train_manifest_path: Path | None = None,
 ) -> tuple[Path, dict[str, Any]]:
     """Write an absolute-path dataset YAML without test/internal_test and re-verify it."""
     info = validate_dataset_and_splits(
@@ -345,9 +437,18 @@ def write_resolved_dataset_yaml(
         train_split=train_split,
         val_split=val_split,
     )
+    train_entry = str(info["raw_train"])
+    if train_manifest_path is not None:
+        manifest_stats = validate_train_manifest(
+            train_manifest_path,
+            expected_train_dir=info["train_path"],
+            dataset_root=info["dataset_root"],
+        )
+        train_entry = str(manifest_stats["manifest_path"])
+
     payload: dict[str, Any] = {
         "path": str(info["dataset_root"]),
-        "train": str(info["raw_train"]),
+        "train": train_entry,
         "val": str(info["raw_val"]),
         "names": info["names"],
     }
@@ -365,7 +466,7 @@ def write_resolved_dataset_yaml(
     reread_root = Path(str(reread.get("path") or ""))
     if not reread_root.is_absolute() or reread_root.resolve() != info["dataset_root"]:
         raise ValueError(f"Resolved dataset YAML 'path' must be absolute: {output_yaml_path}")
-    if reread.get("train") != info["raw_train"] or reread.get("val") != info["raw_val"]:
+    if reread.get("train") != train_entry or reread.get("val") != info["raw_val"]:
         raise ValueError(f"Resolved dataset YAML splits mismatch source: {output_yaml_path}")
     if not reread.get("names"):
         raise ValueError(f"Resolved dataset YAML missing 'names': {output_yaml_path}")
@@ -470,11 +571,20 @@ def format_config_summary(
     weights_sha256: str,
     dataset_yaml_path: Path,
     split_paths: dict[str, Any],
+    manifest_stats: dict[str, Any] | None,
     experiment_dir: Path,
     gpu_info: dict[str, Any],
     dry_run: bool,
 ) -> str:
     """Build human-readable pre-flight configuration and safety summary."""
+    train_target = str(split_paths["train_path"])
+    if manifest_stats is not None:
+        train_target = (
+            f"{manifest_stats['manifest_path']} "
+            f"(entries={manifest_stats['total_entries']}, "
+            f"unique={manifest_stats['unique_entries']}, "
+            f"oversampled_duplicates={manifest_stats['duplicate_entries']})"
+        )
     lines = [
         "=== RoadGuard Fine-Tuning Pre-Flight Summary ===",
         f"Mode            : {'DRY-RUN (no training, no writes)' if dry_run else 'TRAINING'}",
@@ -482,7 +592,7 @@ def format_config_summary(
         f"Checkpoint SHA  : {weights_sha256} (VERIFIED)",
         f"Dataset YAML    : {dataset_yaml_path}",
         f"Dataset Root    : {split_paths['dataset_root']} (resolved absolute)",
-        f"Train Split     : {config.train_split} -> {split_paths['train_path']}",
+        f"Train Split     : {config.train_split} -> {train_target}",
         f"Val Split       : {config.val_split} -> {split_paths['val_path']}",
         "Internal Test   : ISOLATED (never written to resolved training YAML)",
         f"Experiment Dir  : {experiment_dir}",
@@ -528,6 +638,7 @@ def build_experiment_metadata(
     dataset_yaml_path: Path,
     resolved_dataset_yaml_path: str | None,
     split_paths: dict[str, Any],
+    manifest_stats: dict[str, Any] | None,
     gpu_info: dict[str, Any],
     status: str,
     started_at_utc: str,
@@ -536,6 +647,16 @@ def build_experiment_metadata(
     error: str | None = None,
 ) -> dict[str, Any]:
     """Construct reproducible experiment metadata payload."""
+    serialized_manifest_stats = (
+        {
+            "manifest_path": str(manifest_stats["manifest_path"]),
+            "total_entries": manifest_stats["total_entries"],
+            "unique_entries": manifest_stats["unique_entries"],
+            "duplicate_entries": manifest_stats["duplicate_entries"],
+        }
+        if manifest_stats is not None
+        else None
+    )
     return {
         "experiment_name": experiment_name,
         "status": status,
@@ -551,6 +672,7 @@ def build_experiment_metadata(
         "val_split": config.val_split,
         "train_path": str(split_paths["train_path"]),
         "val_path": str(split_paths["val_path"]),
+        "train_manifest_stats": serialized_manifest_stats,
         "gpu": gpu_info,
         "hyperparameters": asdict(config),
         "trained_weights_path": trained_weights_path,
@@ -587,6 +709,18 @@ def execute_training(
         train_split=config.train_split,
         val_split=config.val_split,
     )
+    train_manifest_path = (
+        resolve_repo_path(config.train_manifest) if config.train_manifest is not None else None
+    )
+    manifest_stats = (
+        validate_train_manifest(
+            train_manifest_path,
+            expected_train_dir=split_paths["train_path"],
+            dataset_root=split_paths["dataset_root"],
+        )
+        if train_manifest_path is not None
+        else None
+    )
 
     project_dir = resolve_repo_path(config.project_dir)
     experiment_dir = validate_output_paths(weights_path, project_dir, experiment_name)
@@ -600,6 +734,7 @@ def execute_training(
         weights_sha256=actual_sha256,
         dataset_yaml_path=dataset_yaml_path,
         split_paths=split_paths,
+        manifest_stats=manifest_stats,
         experiment_dir=experiment_dir,
         gpu_info=gpu_info,
         dry_run=dry_run,
@@ -614,6 +749,16 @@ def execute_training(
             "experiment_dir": str(experiment_dir),
             "baseline_sha256": actual_sha256,
             "gpu": gpu_info,
+            "train_manifest_stats": (
+                {
+                    "manifest_path": str(manifest_stats["manifest_path"]),
+                    "total_entries": manifest_stats["total_entries"],
+                    "unique_entries": manifest_stats["unique_entries"],
+                    "duplicate_entries": manifest_stats["duplicate_entries"],
+                }
+                if manifest_stats is not None
+                else None
+            ),
             "hyperparameters": asdict(config),
         }
 
@@ -624,6 +769,7 @@ def execute_training(
         experiment_dir / "resolved_dataset.yaml",
         train_split=config.train_split,
         val_split=config.val_split,
+        train_manifest_path=train_manifest_path,
     )
     (experiment_dir / "resolved_config.yaml").write_text(
         yaml.safe_dump(asdict(config), sort_keys=False, allow_unicode=True),
@@ -644,6 +790,7 @@ def execute_training(
         dataset_yaml_path=dataset_yaml_path,
         resolved_dataset_yaml_path=str(resolved_ds_yaml),
         split_paths=split_paths,
+        manifest_stats=manifest_stats,
         gpu_info=gpu_info,
         status="running",
         started_at_utc=started_at,

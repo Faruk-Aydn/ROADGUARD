@@ -9,6 +9,7 @@ from typing import Any
 import pytest
 import yaml
 
+from scripts.training import build_e2_manifest as e2m
 from scripts.training import train_rdd2022 as tr
 
 
@@ -41,6 +42,10 @@ def _create_fixture_workspace(tmp_path: Path) -> dict[str, Any]:
     (ds_dir / "images" / "train" / "sample_train.jpg").write_bytes(b"fake-jpg")
     (ds_dir / "images" / "val" / "sample_val.jpg").write_bytes(b"fake-jpg")
     (ds_dir / "images" / "internal_test" / "sample_test.jpg").write_bytes(b"fake-jpg")
+    (ds_dir / "labels" / "train").mkdir(parents=True)
+    (ds_dir / "labels" / "val").mkdir(parents=True)
+    (ds_dir / "labels" / "train" / "sample_train.txt").write_text("0 0.5 0.5 0.2 0.2\n", encoding="utf-8")
+    (ds_dir / "labels" / "val" / "sample_val.txt").write_text("3 0.5 0.5 0.2 0.2\n", encoding="utf-8")
     ds_yaml = ds_dir / "data.yaml"
     ds_yaml.write_text(
         yaml.safe_dump(
@@ -358,3 +363,103 @@ def test_resolved_dataset_rejects_missing_empty_or_escaping_splits(tmp_path: Pat
     )
     with pytest.raises(FileNotFoundError, match="train split path does not exist"):
         tr.validate_dataset_and_splits(missing_train_yaml, train_split="train", val_split="val")
+
+
+def test_build_and_validate_e2_pothole_oversampled_manifest(tmp_path: Path) -> None:
+    fx = _create_fixture_workspace(tmp_path)
+    pothole_img = fx["ds_dir"] / "images" / "train" / "pothole_train.jpg"
+    pothole_lbl = fx["ds_dir"] / "labels" / "train" / "pothole_train.txt"
+    pothole_img.write_bytes(b"fake-jpg-pothole")
+    pothole_lbl.write_text("3 0.5 0.5 0.1 0.1\n0 0.2 0.2 0.1 0.1\n", encoding="utf-8")
+
+    manifest_out = tmp_path / "manifests" / "e2_train.txt"
+    stats = e2m.build_pothole_oversampled_manifest(fx["ds_yaml"], manifest_out)
+
+    assert stats["train_unique_images"] == 2
+    assert stats["target_class_images"] == 1
+    assert stats["total_entries"] == 3
+    assert stats["duplicate_entries"] == 1
+
+    lines = manifest_out.read_text(encoding="utf-8").splitlines()
+    assert len(lines) == 3
+    assert lines.count(str(pothole_img.resolve())) == 2
+    assert all("internal_test" not in ln and "\\val\\" not in ln and "/val/" not in ln for ln in lines)
+
+    val_stats = tr.validate_train_manifest(
+        manifest_out,
+        expected_train_dir=fx["ds_dir"] / "images" / "train",
+        dataset_root=fx["ds_dir"],
+    )
+    assert val_stats["total_entries"] == 3
+    assert val_stats["unique_entries"] == 2
+    assert val_stats["duplicate_entries"] == 1
+
+
+def test_train_manifest_rejects_val_internal_test_or_missing_files(tmp_path: Path) -> None:
+    fx = _create_fixture_workspace(tmp_path)
+    train_dir = fx["ds_dir"] / "images" / "train"
+
+    bad_val = tmp_path / "bad_val.txt"
+    bad_val.write_text(str((fx["ds_dir"] / "images" / "val" / "sample_val.jpg").resolve()) + "\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="escapes train split directory"):
+        tr.validate_train_manifest(bad_val, expected_train_dir=train_dir, dataset_root=fx["ds_dir"])
+
+    bad_test = tmp_path / "bad_test.txt"
+    bad_test.write_text(
+        str((fx["ds_dir"] / "images" / "internal_test" / "sample_test.jpg").resolve()) + "\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="escapes train split directory"):
+        tr.validate_train_manifest(bad_test, expected_train_dir=train_dir, dataset_root=fx["ds_dir"])
+
+    missing_img = tmp_path / "missing_img.txt"
+    missing_img.write_text(str((train_dir / "ghost.jpg").resolve()) + "\n", encoding="utf-8")
+    with pytest.raises(FileNotFoundError, match="image missing"):
+        tr.validate_train_manifest(missing_img, expected_train_dir=train_dir, dataset_root=fx["ds_dir"])
+
+    no_lbl_img = train_dir / "nolabel.jpg"
+    no_lbl_img.write_bytes(b"jpg")
+    missing_lbl = tmp_path / "missing_lbl.txt"
+    missing_lbl.write_text(str(no_lbl_img.resolve()) + "\n", encoding="utf-8")
+    with pytest.raises(FileNotFoundError, match="label `.txt` missing"):
+        tr.validate_train_manifest(missing_lbl, expected_train_dir=train_dir, dataset_root=fx["ds_dir"])
+
+
+def test_e2_config_dry_run_and_resolved_yaml_with_manifest(tmp_path: Path) -> None:
+    fx = _create_fixture_workspace(tmp_path)
+    manifest_out = tmp_path / "manifests" / "e2_train.txt"
+    e2m.build_pothole_oversampled_manifest(fx["ds_yaml"], manifest_out)
+
+    e2_cfg_path = tmp_path / "e2_config.yaml"
+    e2_cfg = dict(
+        fx["cfg_data"],
+        train_manifest=str(manifest_out),
+        freeze=10,
+        lr0=0.00025,
+    )
+    e2_cfg_path.write_text(yaml.safe_dump(e2_cfg, sort_keys=False), encoding="utf-8")
+
+    dry_res = tr.execute_training(
+        e2_cfg_path,
+        "E2_pothole_backbone_freeze",
+        dry_run=True,
+        gpu_inspector=_fake_gpu_info,
+        output_fn=lambda _msg: None,
+    )
+    assert dry_res["status"] == "dry_run_ok"
+    assert dry_res["hyperparameters"]["freeze"] == 10
+    assert dry_res["hyperparameters"]["lr0"] == 0.00025
+    assert dry_res["train_manifest_stats"]["total_entries"] == 1
+    assert not fx["project_dir"].exists()
+
+    resolved_yaml, reread = tr.write_resolved_dataset_yaml(
+        fx["ds_yaml"],
+        tmp_path / "resolved_e2.yaml",
+        train_split="train",
+        val_split="val",
+        train_manifest_path=manifest_out,
+    )
+    assert resolved_yaml.is_file()
+    assert reread["train"] == str(manifest_out.resolve())
+    assert reread["val"] == "images/val"
+    assert "test" not in reread and "internal_test" not in reread
