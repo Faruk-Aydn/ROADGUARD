@@ -22,7 +22,7 @@ from roadguard_vision.errors import (
     SourceOpenError,
 )
 from roadguard_vision.types import FrameResult
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
@@ -180,6 +180,7 @@ class VisionWorker:
         live_store: LiveFrameStore | None = None,
         live_max_fps: float = 12.0,
         live_max_width: int = 960,
+        discard_inputs: bool = False,
     ) -> None:
         if poll_interval_seconds <= 0:
             raise ValueError("poll_interval_seconds must be positive.")
@@ -200,6 +201,7 @@ class VisionWorker:
         self._live_store = live_store
         self._live_min_interval = 1.0 / live_max_fps if live_max_fps > 0 else 0.0
         self._live_max_width = live_max_width
+        self._discard_inputs = discard_inputs
         self._last_busy_heartbeat_ts = 0.0
 
         self._shutdown_event = threading.Event()
@@ -261,6 +263,23 @@ class VisionWorker:
                 db.commit()
         except SQLAlchemyError as exc:
             logger.debug("Worker heartbeat update skipped: %s", type(exc).__name__)
+
+    def _discard_processed_input(self, session_id: int, relative_path: str | None) -> None:
+        """Remove the uploaded source once it is no longer needed (privacy / disk)."""
+        if not self._discard_inputs or not relative_path:
+            return
+        if not self._adapter.discard_input(relative_path):
+            return
+        try:
+            with self._session_factory() as db:
+                db.execute(
+                    update(AnalysisSession)
+                    .where(AnalysisSession.id == session_id)
+                    .values(input_file_path=None)
+                )
+                db.commit()
+        except SQLAlchemyError as exc:
+            logger.warning("Could not clear input path for session_id=%s: %s", session_id, exc)
 
     def _recover_stale_jobs_safe(self) -> None:
         try:
@@ -435,6 +454,8 @@ class VisionWorker:
                         self._worker_id,
                         frames_processed=result.frames_processed,
                     )
+                    if updated:
+                        self._discard_processed_input(job.id, job.input_file_path)
                     logger.info(
                         "Session cancelled session_id=%s frames=%d updated=%s",
                         job.id,
@@ -493,6 +514,7 @@ class VisionWorker:
                     locked_job.heartbeat_at = now_utc
                     locked_job.ended_at = now_utc
                     finish_db.commit()
+                    self._discard_processed_input(job.id, job.input_file_path)
 
                     logger.info(
                         "Session completed session_id=%s frames=%d events=%d fps=%.2f",
@@ -613,6 +635,7 @@ def _build_worker_from_settings(
         stale_check_interval_seconds=settings.worker_stale_check_interval_seconds,
         result_handler=_persist_results,
         live_store=LiveFrameStore(settings.resolved_storage_root),
+        discard_inputs=settings.delete_uploads_after_processing,
     )
     return worker, engine.dispose
 

@@ -193,6 +193,15 @@ class VisionAdapter:
             evidence_root=summary.evidence_root,
         )
 
+    def discard_input(self, relative_path: str | None) -> bool:
+        """Delete a processed upload; evidence frames are kept separately."""
+        if not relative_path:
+            return False
+        try:
+            return self._storage.delete_file(relative_path)
+        except (OSError, ValueError):
+            return False
+
     def close(self) -> None:
         """Unload model weights and release any GPU/vision resources."""
         self._detector.close()

@@ -648,3 +648,58 @@ def test_worker_end_to_end_persists_detections_and_protects_failures_and_retries
             conn.execute(text("DELETE FROM evidence"))
             conn.execute(text("DELETE FROM detections"))
             conn.execute(text("DELETE FROM users WHERE email LIKE '%@a54worker.org'"))
+
+
+def test_worker_discards_processed_upload_but_keeps_it_when_disabled(
+    db_factory: sessionmaker[Session],
+    tmp_path: Path,
+) -> None:
+    storage = StorageService(tmp_path / "storage", min_free_disk_bytes=0)
+    queue = JobQueueService()
+    analysis_svc = AnalysisService(storage, queue)
+    adapter = VisionAdapter(storage, detector=_FakeWorkerDetector())
+
+    with db_factory() as db:
+        user = _seed_operator(db, "discard@a53worker.org")
+        kept = analysis_svc.create_analysis(
+            db,
+            user=user,
+            file_stream=io.BytesIO(_png_bytes()),
+            original_filename="kept.png",
+            source_type=SourceType.IMAGE,
+        )
+        kept_path = storage.resolve_relative_path(kept.input_file_path or "")
+
+    keep_worker = VisionWorker(db_factory, queue, adapter, worker_id="w-keep", discard_inputs=False)
+    try:
+        keep_worker.startup()
+        assert keep_worker.process_next_job() is True
+    finally:
+        keep_worker.close()
+    assert kept_path.is_file()
+
+    with db_factory() as db:
+        user = db.execute(select(User).where(User.email == "discard@a53worker.org")).scalar_one()
+        dropped = analysis_svc.create_analysis(
+            db,
+            user=user,
+            file_stream=io.BytesIO(_png_bytes()),
+            original_filename="dropped.png",
+            source_type=SourceType.IMAGE,
+        )
+        dropped_path = storage.resolve_relative_path(dropped.input_file_path or "")
+
+    drop_worker = VisionWorker(db_factory, queue, adapter, worker_id="w-drop", discard_inputs=True)
+    try:
+        drop_worker.startup()
+        assert drop_worker.process_next_job() is True
+    finally:
+        drop_worker.close()
+
+    assert not dropped_path.exists()
+    with db_factory() as db:
+        row = db.get(AnalysisSession, dropped.id)
+        assert row is not None
+        assert row.status == SessionStatus.COMPLETED.value
+        assert row.input_file_path is None
+        assert row.input_sha256  # provenance hash is kept

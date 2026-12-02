@@ -17,6 +17,23 @@ def hash_password(password: str) -> str:
     return _password_hasher.hash(password)
 
 
+_DUMMY_HASH: str | None = None
+
+
+def verify_password_or_dummy(password: str, password_hash: str | None) -> bool:
+    """Verify a password; when the user is unknown, burn equivalent time and return False.
+
+    Keeps login response time independent of whether the e-mail exists.
+    """
+    global _DUMMY_HASH
+    if password_hash is None:
+        if _DUMMY_HASH is None:
+            _DUMMY_HASH = hash_password("roadguard-dummy-password")
+        verify_password(password, _DUMMY_HASH)
+        return False
+    return verify_password(password, password_hash)
+
+
 def verify_password(password: str, password_hash: str) -> bool:
     """Verify a plaintext password against a stored Argon2 hash."""
     return _password_hasher.verify(password, password_hash)

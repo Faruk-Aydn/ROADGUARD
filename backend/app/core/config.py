@@ -51,6 +51,10 @@ class Settings(BaseSettings):
     jwt_secret_key: str = _DEV_DEFAULT_JWT_SECRET
     jwt_algorithm: str = "HS256"
     jwt_expire_minutes: int = 480
+    login_max_failures: int = 5
+    login_max_failures_per_ip: int = 30
+    login_lockout_seconds: int = 900
+    delete_uploads_after_processing: bool = True
     auth_cookie_name: str = "roadguard_session"
     auth_cookie_secure: bool = False
     csrf_cookie_name: str = "roadguard_csrf"

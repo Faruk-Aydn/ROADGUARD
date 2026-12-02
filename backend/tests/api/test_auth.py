@@ -155,3 +155,30 @@ def test_rbac_allows_admin_and_forbids_operator(test_settings: Settings) -> None
         allowed = client.get("/api/v1/_test/admin-only")
         assert allowed.status_code == 200
         assert allowed.json() == {"email": "admin@roadguard.org"}
+
+
+def test_login_lockout_after_repeated_failures_and_reset_on_success(
+    test_settings: Settings,
+) -> None:
+    settings = test_settings.model_copy(update={"login_max_failures": 3})
+    with _make_auth_client(settings) as client:
+        good = {"email": "operator@roadguard.org", "password": "OperPass!123"}
+        bad = {"email": "admin@roadguard.org", "password": "wrong"}
+
+        # Unknown e-mails are rejected the same way (no account enumeration).
+        unknown = client.post(
+            "/api/v1/auth/login", json={"email": "x@roadguard.org", "password": "p"}
+        )
+        assert unknown.status_code == 401
+
+        for _ in range(3):
+            assert client.post("/api/v1/auth/login", json=bad).status_code == 401
+        blocked = client.post(
+            "/api/v1/auth/login", json={"email": "admin@roadguard.org", "password": "AdminPass!123"}
+        )
+        assert blocked.status_code == 429
+        assert blocked.json()["error"]["code"] == "TOO_MANY_LOGIN_ATTEMPTS"
+        assert blocked.json()["error"]["details"]["retry_after_seconds"] > 0
+
+        # Lockout is per account+IP: another account from the same client still works.
+        assert client.post("/api/v1/auth/login", json=good).status_code == 200
