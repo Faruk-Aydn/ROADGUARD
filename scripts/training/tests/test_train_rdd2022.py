@@ -38,11 +38,14 @@ def _create_fixture_workspace(tmp_path: Path) -> dict[str, Any]:
     (ds_dir / "images" / "train").mkdir(parents=True)
     (ds_dir / "images" / "val").mkdir(parents=True)
     (ds_dir / "images" / "internal_test").mkdir(parents=True)
+    (ds_dir / "images" / "train" / "sample_train.jpg").write_bytes(b"fake-jpg")
+    (ds_dir / "images" / "val" / "sample_val.jpg").write_bytes(b"fake-jpg")
+    (ds_dir / "images" / "internal_test" / "sample_test.jpg").write_bytes(b"fake-jpg")
     ds_yaml = ds_dir / "data.yaml"
     ds_yaml.write_text(
         yaml.safe_dump(
             {
-                "path": str(ds_dir),
+                "path": ".",
                 "train": "images/train",
                 "val": "images/val",
                 "test": "images/internal_test",
@@ -270,7 +273,88 @@ def test_mocked_training_writes_metadata_and_preserves_baseline(tmp_path: Path) 
     meta = json.loads(meta_path.read_text(encoding="utf-8"))
     assert meta["baseline_sha256"] == fx["sha"]
     assert meta["trained_weights_path"] == str(exp_dir / "weights" / "best.pt")
+    assert meta["resolved_dataset_yaml"] == str(exp_dir / "resolved_dataset.yaml")
+    assert captured_kwargs["data"] == str(exp_dir / "resolved_dataset.yaml")
     assert captured_kwargs["imgsz"] == 512
     assert captured_kwargs["batch"] == 2
     assert captured_kwargs["exist_ok"] is True
     assert tr.compute_file_sha256(fx["weights_path"]) == fx["sha"]
+
+
+def test_write_resolved_dataset_yaml_resolves_dot_path_and_excludes_test(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fx = _create_fixture_workspace(tmp_path)
+    orig_sha = tr.compute_file_sha256(fx["ds_yaml"])
+
+    other_cwd = tmp_path / "unrelated_cwd"
+    other_cwd.mkdir()
+    monkeypatch.chdir(other_cwd)
+
+    out_yaml = fx["project_dir"] / "E1_baseline_finetune_r2" / "resolved_dataset.yaml"
+    written_path, payload = tr.write_resolved_dataset_yaml(
+        fx["ds_yaml"],
+        out_yaml,
+        train_split="train",
+        val_split="val",
+    )
+
+    assert written_path == out_yaml
+    assert out_yaml.is_file()
+    assert Path(payload["path"]).is_absolute()
+    assert Path(payload["path"]).resolve() == fx["ds_dir"].resolve()
+    assert payload["train"] == "images/train"
+    assert payload["val"] == "images/val"
+    assert "test" not in payload
+    assert "internal_test" not in payload
+    assert list(payload["names"].values()) == [
+        "longitudinal_crack",
+        "transverse_crack",
+        "alligator_crack",
+        "pothole",
+    ]
+    assert tr.compute_file_sha256(fx["ds_yaml"]) == orig_sha
+
+
+def test_resolved_dataset_rejects_missing_empty_or_escaping_splits(tmp_path: Path) -> None:
+    fx = _create_fixture_workspace(tmp_path)
+    outside_dir = tmp_path / "outside_train"
+    outside_dir.mkdir()
+    (outside_dir / "escape.jpg").write_bytes(b"fake")
+
+    escape_yaml = fx["ds_dir"] / "escape.yaml"
+    escape_yaml.write_text(
+        yaml.safe_dump(
+            {
+                "path": ".",
+                "train": "../outside_train",
+                "val": "images/val",
+                "names": {0: "longitudinal_crack"},
+            }
+        ),
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="escapes dataset root"):
+        tr.validate_dataset_and_splits(escape_yaml, train_split="train", val_split="val")
+
+    # Remove val images -> empty val split must fail clearly
+    for item in (fx["ds_dir"] / "images" / "val").iterdir():
+        item.unlink()
+    with pytest.raises(ValueError, match="contains no image files"):
+        tr.validate_dataset_and_splits(fx["ds_yaml"], train_split="train", val_split="val")
+
+    # Missing train directory must fail clearly
+    missing_train_yaml = fx["ds_dir"] / "missing_train.yaml"
+    missing_train_yaml.write_text(
+        yaml.safe_dump(
+            {
+                "path": ".",
+                "train": "images/nonexistent",
+                "val": "images/val",
+                "names": {0: "longitudinal_crack"},
+            }
+        ),
+        encoding="utf-8",
+    )
+    with pytest.raises(FileNotFoundError, match="train split path does not exist"):
+        tr.validate_dataset_and_splits(missing_train_yaml, train_split="train", val_split="val")

@@ -20,6 +20,7 @@ import yaml
 REPO_ROOT = Path(__file__).resolve().parents[2]
 _ALLOWED_OPTIMIZERS = frozenset({"AdamW", "SGD", "Adam", "RMSProp", "auto"})
 _FORBIDDEN_TRAIN_TOKENS = frozenset({"internal_test", "test"})
+_IMAGE_EXTENSIONS = frozenset({".jpg", ".jpeg", ".png", ".bmp", ".webp"})
 _EXPERIMENT_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$")
 _REQUIRED_KEYS = (
     "model_checkpoint",
@@ -224,12 +225,33 @@ def _path_contains_forbidden_test(path_str: str, resolved_path: Path) -> bool:
     return bool(all_tokens & _FORBIDDEN_TRAIN_TOKENS)
 
 
+def _verify_split_has_images(split_path: Path, split_label: str) -> None:
+    if split_path.is_dir():
+        has_img = any(
+            item.is_file() and item.suffix.lower() in _IMAGE_EXTENSIONS
+            for item in split_path.iterdir()
+        )
+        if not has_img:
+            raise ValueError(f"Split directory '{split_label}' contains no image files: {split_path}")
+        return
+    if split_path.is_file():
+        entries = [
+            ln.strip()
+            for ln in split_path.read_text(encoding="utf-8", errors="replace").splitlines()
+            if ln.strip()
+        ]
+        if not entries:
+            raise ValueError(f"Split manifest '{split_label}' is empty: {split_path}")
+        return
+    raise FileNotFoundError(f"Resolved '{split_label}' split path does not exist: {split_path}")
+
+
 def validate_dataset_and_splits(
     dataset_yaml_path: Path,
     *,
     train_split: str,
     val_split: str,
-) -> dict[str, Path]:
+) -> dict[str, Any]:
     """Validate dataset YAML, resolve train/val split paths, and reject internal_test training."""
     if not dataset_yaml_path.is_file():
         raise FileNotFoundError(f"Dataset YAML not found: {dataset_yaml_path}")
@@ -263,10 +285,23 @@ def validate_dataset_and_splits(
     if val_split not in ds_cfg:
         raise KeyError(f"Validation split '{val_split}' missing in dataset YAML: {dataset_yaml_path}")
 
+    names = ds_cfg.get("names")
+    if not isinstance(names, (dict, list)) or len(names) == 0:
+        raise ValueError(f"Dataset YAML must define non-empty 'names': {dataset_yaml_path}")
+
     raw_train = str(ds_cfg[train_split]).strip()
     raw_val = str(ds_cfg[val_split]).strip()
     resolved_train = resolve_repo_path(raw_train, base_dir=root_dir)
     resolved_val = resolve_repo_path(raw_val, base_dir=root_dir)
+
+    if not resolved_train.is_relative_to(root_dir):
+        raise ValueError(
+            f"Train split path '{resolved_train}' escapes dataset root '{root_dir}'."
+        )
+    if not resolved_val.is_relative_to(root_dir):
+        raise ValueError(
+            f"Validation split path '{resolved_val}' escapes dataset root '{root_dir}'."
+        )
 
     if _path_contains_forbidden_test(raw_train, resolved_train):
         raise ValueError(
@@ -284,11 +319,58 @@ def validate_dataset_and_splits(
     if not resolved_val.exists():
         raise FileNotFoundError(f"Resolved val split path does not exist: {resolved_val}")
 
+    _verify_split_has_images(resolved_train, "train")
+    _verify_split_has_images(resolved_val, "val")
+
     return {
         "dataset_root": root_dir,
         "train_path": resolved_train,
         "val_path": resolved_val,
+        "raw_train": raw_train,
+        "raw_val": raw_val,
+        "names": names,
     }
+
+
+def write_resolved_dataset_yaml(
+    dataset_yaml_path: Path,
+    output_yaml_path: Path,
+    *,
+    train_split: str,
+    val_split: str,
+) -> tuple[Path, dict[str, Any]]:
+    """Write an absolute-path dataset YAML without test/internal_test and re-verify it."""
+    info = validate_dataset_and_splits(
+        dataset_yaml_path,
+        train_split=train_split,
+        val_split=val_split,
+    )
+    payload: dict[str, Any] = {
+        "path": str(info["dataset_root"]),
+        "train": str(info["raw_train"]),
+        "val": str(info["raw_val"]),
+        "names": info["names"],
+    }
+    output_yaml_path.parent.mkdir(parents=True, exist_ok=True)
+    output_yaml_path.write_text(
+        yaml.safe_dump(payload, sort_keys=False, allow_unicode=True),
+        encoding="utf-8",
+    )
+
+    reread = yaml.safe_load(output_yaml_path.read_text(encoding="utf-8"))
+    if not isinstance(reread, dict):
+        raise TypeError(f"Resolved dataset YAML must be a mapping: {output_yaml_path}")
+    if "test" in reread or "internal_test" in reread:
+        raise ValueError(f"Forbidden test key found in resolved dataset YAML: {output_yaml_path}")
+    reread_root = Path(str(reread.get("path") or ""))
+    if not reread_root.is_absolute() or reread_root.resolve() != info["dataset_root"]:
+        raise ValueError(f"Resolved dataset YAML 'path' must be absolute: {output_yaml_path}")
+    if reread.get("train") != info["raw_train"] or reread.get("val") != info["raw_val"]:
+        raise ValueError(f"Resolved dataset YAML splits mismatch source: {output_yaml_path}")
+    if not reread.get("names"):
+        raise ValueError(f"Resolved dataset YAML missing 'names': {output_yaml_path}")
+
+    return output_yaml_path, reread
 
 
 def validate_output_paths(
@@ -387,7 +469,7 @@ def format_config_summary(
     weights_path: Path,
     weights_sha256: str,
     dataset_yaml_path: Path,
-    split_paths: dict[str, Path],
+    split_paths: dict[str, Any],
     experiment_dir: Path,
     gpu_info: dict[str, Any],
     dry_run: bool,
@@ -399,8 +481,10 @@ def format_config_summary(
         f"Checkpoint      : {weights_path}",
         f"Checkpoint SHA  : {weights_sha256} (VERIFIED)",
         f"Dataset YAML    : {dataset_yaml_path}",
+        f"Dataset Root    : {split_paths['dataset_root']} (resolved absolute)",
         f"Train Split     : {config.train_split} -> {split_paths['train_path']}",
         f"Val Split       : {config.val_split} -> {split_paths['val_path']}",
+        "Internal Test   : ISOLATED (never written to resolved training YAML)",
         f"Experiment Dir  : {experiment_dir}",
         (
             f"Device / GPU    : {gpu_info['device']} | {gpu_info.get('gpu_name') or 'CPU'} | "
@@ -442,7 +526,8 @@ def build_experiment_metadata(
     weights_path: Path,
     weights_sha256: str,
     dataset_yaml_path: Path,
-    split_paths: dict[str, Path],
+    resolved_dataset_yaml_path: str | None,
+    split_paths: dict[str, Any],
     gpu_info: dict[str, Any],
     status: str,
     started_at_utc: str,
@@ -461,6 +546,7 @@ def build_experiment_metadata(
         "baseline_checkpoint": str(weights_path),
         "baseline_sha256": weights_sha256,
         "dataset_yaml": str(dataset_yaml_path),
+        "resolved_dataset_yaml": resolved_dataset_yaml_path,
         "train_split": config.train_split,
         "val_split": config.val_split,
         "train_path": str(split_paths["train_path"]),
@@ -533,12 +619,19 @@ def execute_training(
 
     started_at = datetime.now(UTC).isoformat()
     experiment_dir.mkdir(parents=True, exist_ok=False)
+    resolved_ds_yaml, _ = write_resolved_dataset_yaml(
+        dataset_yaml_path,
+        experiment_dir / "resolved_dataset.yaml",
+        train_split=config.train_split,
+        val_split=config.val_split,
+    )
     (experiment_dir / "resolved_config.yaml").write_text(
         yaml.safe_dump(asdict(config), sort_keys=False, allow_unicode=True),
         encoding="utf-8",
     )
     logger = _setup_file_logger(experiment_dir / "training.log")
     logger.info("Starting RoadGuard fine-tuning experiment '%s'", experiment_name.strip())
+    logger.info("Resolved Ultralytics dataset YAML: %s", resolved_ds_yaml)
     logger.info("\n%s", summary)
 
     metadata = build_experiment_metadata(
@@ -549,6 +642,7 @@ def execute_training(
         weights_path=weights_path,
         weights_sha256=actual_sha256,
         dataset_yaml_path=dataset_yaml_path,
+        resolved_dataset_yaml_path=str(resolved_ds_yaml),
         split_paths=split_paths,
         gpu_info=gpu_info,
         status="running",
@@ -561,9 +655,9 @@ def execute_training(
         model = factory(weights_path)
         # validate_output_paths + mkdir(exist_ok=False) guarantee experiment_dir is brand-new;
         # pass exist_ok=True to Ultralytics so it writes weights directly into experiment_dir
-        # instead of incrementing to `<experiment>2`.
+        # instead of incrementing to `<experiment>2`. Pass resolved_ds_yaml (never raw data.yaml).
         model.train(
-            data=str(dataset_yaml_path),
+            data=str(resolved_ds_yaml),
             imgsz=config.imgsz,
             batch=config.batch,
             workers=config.workers,
