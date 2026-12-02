@@ -13,6 +13,7 @@ from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 from uuid import uuid4
 
+import cv2
 from roadguard_vision.config import ModelClassMismatchError
 from roadguard_vision.errors import (
     EvidenceWriteError,
@@ -32,10 +33,11 @@ from app.core.logging import configure_logging
 from app.db.session import create_db_engine, create_session_factory
 from app.models.analysis_session import AnalysisSession
 from app.models.app_setting import AppSetting
-from app.models.enums import SessionStatus
+from app.models.enums import SessionStatus, SourceType
 from app.models.system_error import SystemErrorLog
 from app.services.detection_persistence import DetectionPersistenceService
 from app.services.job_queue import JobQueueService
+from app.services.live_frames import LiveFrameStore
 from app.services.priority_service import PriorityService
 from app.services.storage_service import StorageService
 from app.services.vision_adapter import VisionAdapter, VisionExecutionResult
@@ -69,6 +71,97 @@ def _is_retryable_error(exc: Exception) -> bool:
     return False
 
 
+
+class _LivePublisher:
+    """Throttled publisher of annotated frames and running metrics for live viewers."""
+
+    def __init__(
+        self,
+        store: LiveFrameStore | None,
+        session_id: int,
+        *,
+        min_interval: float,
+        max_width: int,
+    ) -> None:
+        self._store = store
+        self._session_id = session_id
+        self._min_interval = min_interval
+        self._max_width = max_width
+        self._last_ts = 0.0
+        self._paused = False
+        self._events = 0
+        self._by_class: dict[str, int] = {}
+        self._recent: list[dict[str, object]] = []
+        self._meta: dict[str, object] = {}
+
+    def publish(self, frame_result: FrameResult) -> None:
+        if self._store is None:
+            return
+        for event in frame_result.new_events:
+            self._events += 1
+            name = event.raw_class_name
+            self._by_class[name] = self._by_class.get(name, 0) + 1
+            self._recent.insert(
+                0,
+                {
+                    "event_key": event.event_key,
+                    "damage_type": event.damage_type.value,
+                    "raw_class_name": name,
+                    "confidence": round(float(event.confidence), 4),
+                    "detected_at_utc": event.detected_at_utc.isoformat(),
+                },
+            )
+            del self._recent[10:]
+
+        now = time.monotonic()
+        if not frame_result.new_events and now - self._last_ts < self._min_interval:
+            return
+        self._last_ts = now
+        try:
+            image = frame_result.annotated_image
+            height, width = image.shape[:2]
+            if width > self._max_width:
+                scale = self._max_width / width
+                image = cv2.resize(
+                    image, (self._max_width, int(height * scale)), interpolation=cv2.INTER_AREA
+                )
+            ok, buffer = cv2.imencode(".jpg", image, [int(cv2.IMWRITE_JPEG_QUALITY), 75])
+            if not ok:
+                return
+            metrics = frame_result.metrics
+            self._meta = {
+                "frame_index": frame_result.packet.frame_index,
+                "fps": round(float(metrics.fps), 2),
+                "inference_ms": round(float(metrics.inference_ms), 2),
+                "total_ms": round(float(metrics.total_ms), 2),
+                "detections_in_frame": len(frame_result.detections),
+                "events_total": self._events,
+                "events_by_class": dict(self._by_class),
+                "recent_events": list(self._recent),
+                "paused": False,
+                "updated_at_utc": datetime.now(UTC).isoformat(),
+            }
+            self._store.publish(self._session_id, buffer.tobytes(), self._meta)
+        except OSError as exc:
+            logger.debug("Live frame publish skipped: %s", type(exc).__name__)
+
+    def publish_paused(self, paused: bool) -> None:
+        if self._store is None or paused == self._paused:
+            return
+        self._paused = paused
+        try:
+            meta = dict(self._meta)
+            meta["paused"] = paused
+            meta["updated_at_utc"] = datetime.now(UTC).isoformat()
+            self._store.publish_meta(self._session_id, meta)
+        except OSError as exc:
+            logger.debug("Live pause publish skipped: %s", type(exc).__name__)
+
+    def clear(self) -> None:
+        if self._store is not None:
+            self._store.clear(self._session_id)
+
+
 class VisionWorker:
     """Polls PostgreSQL queue sequentially (`concurrency=1`) while keeping the model warm."""
 
@@ -84,6 +177,9 @@ class VisionWorker:
         stale_lock_seconds: int = 120,
         stale_check_interval_seconds: float = 30.0,
         result_handler: ResultHandler | None = None,
+        live_store: LiveFrameStore | None = None,
+        live_max_fps: float = 12.0,
+        live_max_width: int = 960,
     ) -> None:
         if poll_interval_seconds <= 0:
             raise ValueError("poll_interval_seconds must be positive.")
@@ -101,6 +197,10 @@ class VisionWorker:
         self._stale_lock_seconds = stale_lock_seconds
         self._stale_check_interval_seconds = stale_check_interval_seconds
         self._result_handler = result_handler
+        self._live_store = live_store
+        self._live_min_interval = 1.0 / live_max_fps if live_max_fps > 0 else 0.0
+        self._live_max_width = live_max_width
+        self._last_busy_heartbeat_ts = 0.0
 
         self._shutdown_event = threading.Event()
         self._started = False
@@ -222,8 +322,17 @@ class VisionWorker:
 
         ownership_lost = False
         cancel_detected = False
+        pause_requested = False
         stopped_by_shutdown = False
         observed_frames = 0
+        # A live camera has no natural end: "stop" finishes it normally and keeps detections.
+        graceful_stop = job.source_type == SourceType.CAMERA.value
+        live = _LivePublisher(
+            self._live_store,
+            job.id,
+            min_interval=self._live_min_interval,
+            max_width=self._live_max_width,
+        )
 
         def _should_stop() -> bool:
             nonlocal stopped_by_shutdown
@@ -232,9 +341,56 @@ class VisionWorker:
                 return True
             return ownership_lost or cancel_detected
 
+        def _sync_control(frames: int) -> None:
+            nonlocal ownership_lost, cancel_detected, pause_requested
+            with self._session_factory() as hb_db:
+                still_owned = self._job_queue.update_heartbeat(
+                    hb_db,
+                    job.id,
+                    self._worker_id,
+                    frames_processed=frames,
+                )
+                if not still_owned:
+                    ownership_lost = True
+                    logger.warning(
+                        "Worker %s lost ownership of session_id=%s; aborting run.",
+                        self._worker_id,
+                        job.id,
+                    )
+                    return
+                cancel_flag, pause_flag = self._job_queue.get_control_flags(hb_db, job.id)
+                pause_requested = pause_flag
+                if cancel_flag and not cancel_detected:
+                    cancel_detected = True
+                    logger.info(
+                        "Stop/cancel detected for active session_id=%s at frame %d.",
+                        job.id,
+                        frames,
+                    )
+            now_mono = time.monotonic()
+            if now_mono - self._last_busy_heartbeat_ts >= 10.0:
+                self._last_busy_heartbeat_ts = now_mono
+                self._publish_worker_heartbeat(state="busy")
+
+        def _wait_while_paused(frames: int) -> None:
+            while (
+                pause_requested
+                and not cancel_detected
+                and not ownership_lost
+                and not self._shutdown_event.is_set()
+            ):
+                live.publish_paused(True)
+                self._shutdown_event.wait(timeout=0.25)
+                try:
+                    _sync_control(frames)
+                except SQLAlchemyError:
+                    pass
+            live.publish_paused(False)
+
         def _on_frame(frame_result: FrameResult) -> None:
-            nonlocal ownership_lost, cancel_detected, observed_frames
+            nonlocal observed_frames
             observed_frames = frame_result.packet.frame_index + 1
+            live.publish(frame_result)
             should_sync = (
                 observed_frames == 1 or observed_frames % self._heartbeat_every_n_frames == 0
             )
@@ -242,35 +398,15 @@ class VisionWorker:
                 return
 
             try:
-                with self._session_factory() as hb_db:
-                    still_owned = self._job_queue.update_heartbeat(
-                        hb_db,
-                        job.id,
-                        self._worker_id,
-                        frames_processed=observed_frames,
-                    )
-                    if not still_owned:
-                        ownership_lost = True
-                        logger.warning(
-                            "Worker %s lost ownership of session_id=%s; aborting run.",
-                            self._worker_id,
-                            job.id,
-                        )
-                        return
-
-                    if self._job_queue.is_cancel_requested(hb_db, job.id):
-                        cancel_detected = True
-                        logger.info(
-                            "Cancellation detected for active session_id=%s at frame %d.",
-                            job.id,
-                            observed_frames,
-                        )
+                _sync_control(observed_frames)
             except SQLAlchemyError as exc:
                 logger.warning(
                     "Heartbeat DB check failed for session_id=%s (%s); continuing frame loop.",
                     job.id,
                     type(exc).__name__,
                 )
+            if pause_requested:
+                _wait_while_paused(observed_frames)
 
         try:
             result = self._adapter.run_session(
@@ -287,7 +423,7 @@ class VisionWorker:
                 return True
 
             with self._session_factory() as finish_db:
-                is_cancelled = (
+                is_cancelled = not graceful_stop and (
                     cancel_detected
                     or result.cancelled
                     or self._job_queue.is_cancel_requested(finish_db, job.id)
@@ -305,7 +441,7 @@ class VisionWorker:
                         result.frames_processed,
                         updated,
                     )
-                elif stopped_by_shutdown and (
+                elif stopped_by_shutdown and not graceful_stop and (
                     job.source_type != "IMAGE" or result.frames_processed == 0
                 ):
                     status_after = self._job_queue.mark_failed(
@@ -399,6 +535,8 @@ class VisionWorker:
                     job.id,
                     type(db_exc).__name__,
                 )
+        finally:
+            live.clear()
 
         return True
 
@@ -474,6 +612,7 @@ def _build_worker_from_settings(
         stale_lock_seconds=settings.worker_stale_lock_seconds,
         stale_check_interval_seconds=settings.worker_stale_check_interval_seconds,
         result_handler=_persist_results,
+        live_store=LiveFrameStore(settings.resolved_storage_root),
     )
     return worker, engine.dispose
 

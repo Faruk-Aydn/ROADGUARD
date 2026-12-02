@@ -164,6 +164,98 @@ class AnalysisService:
                 self._storage.delete_file(stored.relative_path)
             raise
 
+    def create_live_session(
+        self,
+        db: Session,
+        *,
+        user: User,
+        camera_index: int = 0,
+        confidence_threshold: float = 0.35,
+        latitude: float | None = None,
+        longitude: float | None = None,
+    ) -> AnalysisSession:
+        """Queue a live CAMERA session; only one camera session may be active system-wide."""
+        if not (0 <= camera_index <= 16):
+            raise AppError(
+                status_code=422,
+                code="INVALID_CAMERA_INDEX",
+                message="Kamera indeksi 0 ile 16 arasında olmalıdır.",
+            )
+        if not (0.0 < confidence_threshold <= 1.0):
+            raise AppError(
+                status_code=422,
+                code="INVALID_CONFIDENCE_THRESHOLD",
+                message="Güven eşiği 0.0 ile 1.0 arasında olmalıdır.",
+            )
+        location = validate_coordinate_pair(latitude, longitude)
+
+        active_camera = db.execute(
+            select(AnalysisSession.id)
+            .where(
+                AnalysisSession.source_type == SourceType.CAMERA.value,
+                AnalysisSession.status.in_(_ACTIVE_USER_JOB_STATUSES),
+            )
+            .with_for_update()
+        ).first()
+        if active_camera is not None:
+            raise AppError(
+                status_code=409,
+                code="CAMERA_SESSION_ACTIVE",
+                message="Zaten aktif bir kamera oturumu var. Önce onu durdurun.",
+                details={"session_id": int(active_camera[0])},
+            )
+
+        session = AnalysisSession(
+            source_type=SourceType.CAMERA.value,
+            source_name=f"camera:{camera_index}",
+            confidence_threshold=confidence_threshold,
+            status=SessionStatus.PENDING.value,
+            total_frames=None,
+            max_attempts=1,
+            started_by=user.id,
+        )
+        if location is not None:
+            session.latitude, session.longitude = location
+            session.location_source = "MANUAL"
+        db.add(session)
+        db.flush()
+        self._queue.enqueue(db, session, commit=False)
+        db.commit()
+        db.refresh(session)
+        return session
+
+    def set_paused(
+        self,
+        db: Session,
+        session_id: int,
+        *,
+        requesting_user: User,
+        paused: bool,
+    ) -> AnalysisSession:
+        """Request the worker to pause or resume an actively processing camera/video session."""
+        self.get_analysis(db, session_id, requesting_user=requesting_user)
+        session = db.execute(
+            select(AnalysisSession).where(AnalysisSession.id == session_id).with_for_update()
+        ).scalar_one()
+        if session.source_type == SourceType.IMAGE.value:
+            db.rollback()
+            raise AppError(
+                status_code=409,
+                code="ANALYSIS_NOT_PAUSABLE",
+                message="Tekil görsel analizleri duraklatılamaz.",
+            )
+        if session.status not in {SessionStatus.QUEUED.value, SessionStatus.PROCESSING.value}:
+            db.rollback()
+            raise AppError(
+                status_code=409,
+                code="ANALYSIS_NOT_PAUSABLE",
+                message=f"'{session.status}' durumundaki analiz duraklatılamaz.",
+            )
+        session.pause_requested = paused
+        db.commit()
+        db.refresh(session)
+        return session
+
     def get_analysis(
         self,
         db: Session,

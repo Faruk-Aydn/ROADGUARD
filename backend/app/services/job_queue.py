@@ -115,6 +115,17 @@ class JobQueueService:
         flag = db.execute(stmt).scalar_one_or_none()
         return bool(flag)
 
+    def get_control_flags(self, db: Session, session_id: int) -> tuple[bool, bool]:
+        """Return (cancel_requested, pause_requested) for `session_id` in one query."""
+        row = db.execute(
+            select(AnalysisSession.cancel_requested, AnalysisSession.pause_requested).where(
+                AnalysisSession.id == session_id
+            )
+        ).one_or_none()
+        if row is None:
+            return False, False
+        return bool(row[0]), bool(row[1])
+
     def mark_completed(
         self,
         db: Session,

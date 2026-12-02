@@ -30,6 +30,7 @@ class AnalysisSessionResponse(BaseModel):
     detection_count: int
     cancellable: bool
     cancel_requested: bool
+    pause_requested: bool = False
     error_message: str | None
     created_at: datetime
     started_at: datetime | None
@@ -37,6 +38,36 @@ class AnalysisSessionResponse(BaseModel):
     latitude: float | None = None
     longitude: float | None = None
     location_source: str | None = None
+
+
+class LiveSessionCreateRequest(BaseModel):
+    camera_index: int = Field(default=0, ge=0, le=16)
+    confidence_threshold: float = Field(default=0.35, gt=0.0, le=1.0)
+    latitude: float | None = Field(default=None, ge=-90.0, le=90.0)
+    longitude: float | None = Field(default=None, ge=-180.0, le=180.0)
+
+
+class LiveRecentEvent(BaseModel):
+    event_key: str
+    damage_type: str
+    raw_class_name: str
+    confidence: float
+    detected_at_utc: str
+
+
+class LiveStatusResponse(BaseModel):
+    session: "AnalysisSessionResponse"
+    streaming: bool
+    frame_index: int | None = None
+    fps: float | None = None
+    inference_ms: float | None = None
+    total_ms: float | None = None
+    detections_in_frame: int = 0
+    events_total: int = 0
+    events_by_class: dict[str, int] = Field(default_factory=dict)
+    recent_events: list[LiveRecentEvent] = Field(default_factory=list)
+    paused: bool = False
+    updated_at_utc: str | None = None
 
 
 class AnalysisListResponse(BaseModel):

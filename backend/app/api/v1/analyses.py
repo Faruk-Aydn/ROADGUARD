@@ -1,10 +1,13 @@
 """Analysis upload, history, progress polling, cancellation, and results endpoints."""
 
 import re
+import time
+from collections.abc import Iterator
 from datetime import datetime
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, File, Form, Query, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile, status
+from fastapi.responses import StreamingResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -25,9 +28,12 @@ from app.schemas.analysis import (
     DetectionBBoxResponse,
     DetectionListItemResponse,
     EvidenceLinksResponse,
+    LiveSessionCreateRequest,
+    LiveStatusResponse,
     StatusHistoryItemResponse,
 )
 from app.services.analysis_service import AnalysisService
+from app.services.live_frames import LiveFrameStore
 
 router = APIRouter()
 
@@ -76,6 +82,7 @@ def serialize_session(session: AnalysisSession, *, detection_count: int) -> Anal
         detection_count=detection_count,
         cancellable=session.status in _CANCELLABLE_STATES,
         cancel_requested=session.cancel_requested,
+        pause_requested=session.pause_requested,
         error_message=sanitize_error_message(session.error_message),
         created_at=session.created_at,
         started_at=session.started_at,
@@ -198,6 +205,29 @@ def create_analysis(
         total_frames=session.total_frames,
         created_at=session.created_at,
     )
+
+
+@router.post(
+    "/live",
+    response_model=AnalysisSessionResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+def start_live_session(
+    payload: LiveSessionCreateRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+    analysis_service: Annotated[AnalysisService, Depends(get_analysis_service)],
+) -> AnalysisSessionResponse:
+    """Queue a live camera session on the vision worker host."""
+    session = analysis_service.create_live_session(
+        db,
+        user=current_user,
+        camera_index=payload.camera_index,
+        confidence_threshold=payload.confidence_threshold,
+        latitude=payload.latitude,
+        longitude=payload.longitude,
+    )
+    return serialize_session(session, detection_count=0)
 
 
 @router.get("", response_model=AnalysisListResponse)
@@ -323,9 +353,7 @@ def get_analysis_results(
     history_by_det: dict[int, DetectionStatusHistory] = {}
     if det_ids:
         ev_rows = (
-            db.execute(select(Evidence).where(Evidence.detection_id.in_(det_ids)))
-            .scalars()
-            .all()
+            db.execute(select(Evidence).where(Evidence.detection_id.in_(det_ids))).scalars().all()
         )
         evidence_by_det = {ev.detection_id: ev for ev in ev_rows}
 
@@ -359,4 +387,131 @@ def get_analysis_results(
         offset=offset,
         by_damage_type={str(k): int(v) for k, v in dmg_rows},
         by_priority_level={str(k): int(v) for k, v in prio_rows},
+    )
+
+
+def get_live_store(
+    settings: Annotated[Settings, Depends(get_settings_dep)],
+) -> LiveFrameStore:
+    return LiveFrameStore(settings.resolved_storage_root)
+
+
+@router.post("/{session_id}/pause", response_model=AnalysisSessionResponse)
+def pause_analysis(
+    session_id: int,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+    analysis_service: Annotated[AnalysisService, Depends(get_analysis_service)],
+) -> AnalysisSessionResponse:
+    """Ask the worker to pause frame processing for a camera/video session."""
+    session = analysis_service.set_paused(db, session_id, requesting_user=current_user, paused=True)
+    return serialize_session(
+        session, detection_count=_count_detections_by_session(db, [session.id]).get(session.id, 0)
+    )
+
+
+@router.post("/{session_id}/resume", response_model=AnalysisSessionResponse)
+def resume_analysis(
+    session_id: int,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+    analysis_service: Annotated[AnalysisService, Depends(get_analysis_service)],
+) -> AnalysisSessionResponse:
+    """Resume a paused camera/video session."""
+    session = analysis_service.set_paused(
+        db, session_id, requesting_user=current_user, paused=False
+    )
+    return serialize_session(
+        session, detection_count=_count_detections_by_session(db, [session.id]).get(session.id, 0)
+    )
+
+
+@router.get("/{session_id}/live", response_model=LiveStatusResponse)
+def get_live_status(
+    session_id: int,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+    analysis_service: Annotated[AnalysisService, Depends(get_analysis_service)],
+    live_store: Annotated[LiveFrameStore, Depends(get_live_store)],
+) -> LiveStatusResponse:
+    """Return measured live metrics published by the worker for an active session."""
+    session = analysis_service.get_analysis(db, session_id, requesting_user=current_user)
+    detection_count = _count_detections_by_session(db, [session.id]).get(session.id, 0)
+    meta = (
+        live_store.read_meta(session.id)
+        if session.status == SessionStatus.PROCESSING.value
+        else None
+    )
+    base = serialize_session(session, detection_count=detection_count)
+    if not meta:
+        return LiveStatusResponse(session=base, streaming=False, paused=session.pause_requested)
+    allowed = set(LiveStatusResponse.model_fields) - {"session", "streaming"}
+    return LiveStatusResponse(
+        session=base,
+        streaming=True,
+        **{k: v for k, v in meta.items() if k in allowed},
+    )
+
+
+_MJPEG_BOUNDARY = "roadguardframe"
+_STREAM_POLL_SECONDS = 0.04
+_STREAM_STATUS_CHECK_SECONDS = 2.0
+_STREAM_IDLE_TIMEOUT_SECONDS = 30.0
+
+
+@router.get("/{session_id}/stream.mjpg")
+def stream_analysis_frames(
+    request: Request,
+    session_id: int,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+    analysis_service: Annotated[AnalysisService, Depends(get_analysis_service)],
+    live_store: Annotated[LiveFrameStore, Depends(get_live_store)],
+) -> StreamingResponse:
+    """Stream the worker's real annotated frames as MJPEG until the session ends."""
+    session = analysis_service.get_analysis(db, session_id, requesting_user=current_user)
+    if session.status not in {SessionStatus.QUEUED.value, SessionStatus.PROCESSING.value}:
+        raise AppError(
+            status_code=409,
+            code="ANALYSIS_NOT_LIVE",
+            message="Bu analiz için canlı görüntü akışı yok.",
+        )
+    target_id = session.id
+    session_factory = request.app.state.session_factory
+    db.close()
+
+    def _frames() -> Iterator[bytes]:
+        last_mtime = -1
+        last_frame_ts = time.monotonic()
+        last_status_ts = 0.0
+        while True:
+            now = time.monotonic()
+            if now - last_status_ts >= _STREAM_STATUS_CHECK_SECONDS:
+                last_status_ts = now
+                with session_factory() as check_db:
+                    current = check_db.execute(
+                        select(AnalysisSession.status).where(AnalysisSession.id == target_id)
+                    ).scalar_one_or_none()
+                if current not in {SessionStatus.QUEUED.value, SessionStatus.PROCESSING.value}:
+                    return
+            if now - last_frame_ts > _STREAM_IDLE_TIMEOUT_SECONDS:
+                return
+            frame = live_store.read_frame(target_id)
+            if frame is not None and frame[0] != last_mtime:
+                last_mtime, payload = frame
+                last_frame_ts = now
+                yield (
+                    (
+                        f"--{_MJPEG_BOUNDARY}\r\nContent-Type: image/jpeg\r\n"
+                        f"Content-Length: {len(payload)}\r\n\r\n"
+                    ).encode("ascii")
+                    + payload
+                    + b"\r\n"
+                )
+            time.sleep(_STREAM_POLL_SECONDS)
+
+    return StreamingResponse(
+        _frames(),
+        media_type=f"multipart/x-mixed-replace; boundary={_MJPEG_BOUNDARY}",
+        headers={"Cache-Control": "private, no-store", "X-Accel-Buffering": "no"},
     )

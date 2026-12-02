@@ -1,0 +1,274 @@
+"""Live camera sessions: graceful stop persists detections, pause/resume, frame publishing, API."""
+
+import time
+from collections.abc import Generator
+from pathlib import Path
+
+import numpy as np
+import pytest
+from fastapi.testclient import TestClient
+from roadguard_vision.errors import SourceOpenError
+from roadguard_vision.sources.camera import CameraSource
+from sqlalchemy import Engine, select, text
+from sqlalchemy.orm import Session, sessionmaker
+
+from app.core.config import Settings
+from app.core.security import hash_password
+from app.main import create_app
+from app.models import AnalysisSession, Detection, User
+from app.models.enums import SessionStatus, UserRole
+from app.services.analysis_service import AnalysisService
+from app.services.job_queue import JobQueueService
+from app.services.live_frames import LiveFrameStore
+from app.services.storage_service import StorageService
+from app.services.vision_adapter import VisionAdapter, parse_camera_index
+from app.workers.vision_worker import VisionWorker
+from tests.workers.test_vision_worker import _FakeWorkerDetector, pg_engine  # noqa: F401
+
+EMAIL = "live@a9camera.org"
+
+
+class _FakeCapture:
+    """Endless synthetic camera feed for tests (no hardware required)."""
+
+    def __init__(self) -> None:
+        self._n = 0
+
+    def isOpened(self) -> bool:  # noqa: N802 - mirrors cv2.VideoCapture
+        return True
+
+    def set(self, *_args: object) -> bool:
+        return True
+
+    def read(self) -> tuple[bool, np.ndarray]:
+        self._n += 1
+        return True, np.full((120, 160, 3), (self._n * 7) % 255, dtype=np.uint8)
+
+    def release(self) -> None:
+        return None
+
+
+@pytest.fixture
+def db_factory(pg_engine: Engine) -> Generator[sessionmaker[Session], None, None]:  # noqa: F811
+    from app.db.session import create_session_factory
+
+    factory = create_session_factory(pg_engine)
+    yield factory
+    with pg_engine.begin() as conn:
+        conn.execute(text("DELETE FROM detection_status_history"))
+        conn.execute(text("DELETE FROM evidence"))
+        conn.execute(text("DELETE FROM detections"))
+        conn.execute(text("DELETE FROM analysis_sessions"))
+        conn.execute(text(f"DELETE FROM users WHERE email = '{EMAIL}'"))
+
+
+def _user(db: Session) -> User:
+    user = User(
+        name="Live Op",
+        email=EMAIL,
+        password_hash=hash_password("LivePass123!"),
+        role=UserRole.OPERATOR.value,
+        is_active=True,
+    )
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+    return user
+
+
+def test_parse_camera_index() -> None:
+    assert parse_camera_index("camera:0") == 0
+    assert parse_camera_index("camera:3") == 3
+    for bad in ("camera:", "camera:-1", "camera:99", "video:1", "camera:1;rm"):
+        with pytest.raises(SourceOpenError):
+            parse_camera_index(bad)
+
+
+def test_live_store_roundtrip_and_clear(tmp_path: Path) -> None:
+    store = LiveFrameStore(tmp_path)
+    assert store.read_frame(5) is None and store.read_meta(5) is None
+    store.publish(5, b"\xff\xd8jpeg", {"fps": 12.5})
+    mtime, data = store.read_frame(5)  # type: ignore[misc]
+    assert data == b"\xff\xd8jpeg" and mtime > 0
+    assert store.read_meta(5) == {"fps": 12.5}
+    store.clear(5)
+    assert store.read_frame(5) is None
+    with pytest.raises(ValueError):
+        store.session_dir(0)
+
+
+def test_camera_stop_completes_and_persists_while_publishing_frames(
+    db_factory: sessionmaker[Session], tmp_path: Path
+) -> None:
+    storage = StorageService(tmp_path / "storage", min_free_disk_bytes=0)
+    queue = JobQueueService()
+    detector = _FakeWorkerDetector()
+    adapter = VisionAdapter(
+        storage,
+        detector=detector,
+        camera_source_factory=lambda idx: CameraSource(
+            idx, target_width=None, target_height=None, capture_factory=lambda _i: _FakeCapture()
+        ),
+    )
+    live_store = LiveFrameStore(storage.storage_root)
+    published: dict[str, object] = {}
+
+    with db_factory() as db:
+        user = _user(db)
+        session = AnalysisService(storage, queue).create_live_session(
+            db, user=user, camera_index=0, latitude=41.0082, longitude=28.9784
+        )
+        session_id = session.id
+        with pytest.raises(Exception) as second:
+            AnalysisService(storage, queue).create_live_session(db, user=user)
+        assert getattr(second.value, "code", "") == "CAMERA_SESSION_ACTIVE"
+
+    def _hook(frame_no: int) -> None:
+        if frame_no == 4:
+            published["t4"] = time.monotonic()
+            published["frame"] = live_store.read_frame(session_id)
+            published["meta"] = live_store.read_meta(session_id)
+            with db_factory() as ctl:
+                ctl.execute(
+                    text("UPDATE analysis_sessions SET pause_requested = true WHERE id = :id"),
+                    {"id": session_id},
+                )
+                ctl.commit()
+        if frame_no == 5:
+            published["t5"] = time.monotonic()
+        if frame_no == 12:
+            with db_factory() as ctl:
+                ctl.execute(
+                    text("UPDATE analysis_sessions SET cancel_requested = true WHERE id = :id"),
+                    {"id": session_id},
+                )
+                ctl.commit()
+
+    detector.on_track_hook = _hook
+
+    import threading
+
+    def _resume_soon() -> None:
+        threading.Event().wait(1.0)
+        with db_factory() as ctl:
+            ctl.execute(
+                text("UPDATE analysis_sessions SET pause_requested = false WHERE id = :id"),
+                {"id": session_id},
+            )
+            ctl.commit()
+
+    resumer = threading.Thread(target=_resume_soon)
+    resumer.start()
+
+    worker = VisionWorker(
+        db_factory,
+        queue,
+        adapter,
+        worker_id="worker-live",
+        heartbeat_every_n_frames=2,
+        live_store=live_store,
+        live_max_fps=1000.0,
+        result_handler=lambda db, s, r: _persist(db, s, r, storage),
+    )
+    try:
+        worker.startup()
+        assert worker.process_next_job() is True
+    finally:
+        worker.close()
+        resumer.join()
+
+    frame = published["frame"]
+    assert frame is not None and frame[1][:2] == b"\xff\xd8"  # real JPEG from annotated frame
+    meta = published["meta"]
+    assert isinstance(meta, dict) and meta["fps"] > 0 and meta["frame_index"] >= 0
+    # Pause was requested after frame 4 and lifted ~1s later: frame 5 must wait for it.
+    assert float(published["t5"]) - float(published["t4"]) >= 0.7
+
+    with db_factory() as db:
+        done = db.get(AnalysisSession, session_id)
+        assert done is not None
+        assert done.status == SessionStatus.COMPLETED.value  # stop != cancel for cameras
+        assert done.frames_processed >= 12
+        dets = db.execute(select(Detection).where(Detection.session_id == session_id)).scalars()
+        rows = list(dets)
+        assert rows and all(d.source_type == "CAMERA" for d in rows)
+        assert rows[0].latitude == pytest.approx(41.0082)
+
+    assert live_store.read_frame(session_id) is None  # cleared after the run
+
+
+def _persist(db: Session, session: AnalysisSession, result, storage: StorageService) -> None:  # noqa: ANN001
+    from app.services.detection_persistence import DetectionPersistenceService
+    from app.services.priority_service import PriorityService
+
+    yaml_path = Path(__file__).resolve().parents[3] / "config" / "priority.yaml"
+    service = DetectionPersistenceService(storage, PriorityService.from_yaml(yaml_path))
+    service.persist_execution_result(db, session, result, commit=False)
+
+
+def test_live_api_start_pause_status_and_mjpeg(
+    db_factory: sessionmaker[Session],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.api.v1 import analyses as analyses_api
+
+    url = str(db_factory.kw["bind"].url.render_as_string(hide_password=False))
+    storage_root = tmp_path / "storage"
+    settings = Settings(
+        environment="test",
+        database_url=url,
+        test_database_url=url,
+        storage_root=str(storage_root),
+        min_free_disk_mb=0,
+    )
+    with db_factory() as db:
+        _user(db)
+
+    with TestClient(create_app(settings)) as client:
+        assert client.post("/api/v1/analyses/live", json={}).status_code in {401, 403}
+        login = client.post("/api/v1/auth/login", json={"email": EMAIL, "password": "LivePass123!"})
+        headers = {"X-CSRF-Token": login.cookies.get("roadguard_csrf") or ""}
+
+        bad = client.post("/api/v1/analyses/live", json={"camera_index": 99}, headers=headers)
+        assert bad.status_code == 422
+
+        started = client.post("/api/v1/analyses/live", json={"camera_index": 1}, headers=headers)
+        assert started.status_code == 202
+        body = started.json()
+        sid = body["id"]
+        assert body["source_type"] == "CAMERA" and body["source_name"] == "camera:1"
+
+        conflict = client.post("/api/v1/analyses/live", json={}, headers=headers)
+        assert conflict.status_code == 409
+
+        paused = client.post(f"/api/v1/analyses/{sid}/pause", headers=headers)
+        assert paused.status_code == 200 and paused.json()["pause_requested"] is True
+        resumed = client.post(f"/api/v1/analyses/{sid}/resume", headers=headers)
+        assert resumed.json()["pause_requested"] is False
+
+        status_idle = client.get(f"/api/v1/analyses/{sid}/live").json()
+        assert status_idle["streaming"] is False
+
+        with db_factory() as db:
+            db.execute(
+                text("UPDATE analysis_sessions SET status = 'PROCESSING' WHERE id = :id"),
+                {"id": sid},
+            )
+            db.commit()
+        LiveFrameStore(storage_root).publish(
+            sid,
+            b"\xff\xd8fake-jpeg",
+            {"fps": 14.2, "inference_ms": 31.0, "events_total": 2, "frame_index": 40},
+        )
+        live = client.get(f"/api/v1/analyses/{sid}/live").json()
+        assert live["streaming"] is True and live["fps"] == 14.2 and live["events_total"] == 2
+
+        monkeypatch.setattr(analyses_api, "_STREAM_IDLE_TIMEOUT_SECONDS", 0.3)
+        stream = client.get(f"/api/v1/analyses/{sid}/stream.mjpg")
+        assert stream.status_code == 200
+        assert stream.headers["content-type"].startswith("multipart/x-mixed-replace")
+        assert b"--roadguardframe" in stream.content and b"\xff\xd8fake-jpeg" in stream.content
+
+        stopped = client.post(f"/api/v1/analyses/{sid}/cancel", headers=headers)
+        assert stopped.status_code == 200 and stopped.json()["cancel_requested"] is True

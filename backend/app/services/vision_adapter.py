@@ -10,6 +10,7 @@ from roadguard_vision.detectors.yolo_detector import YoloRoadDamageDetector
 from roadguard_vision.errors import SourceOpenError
 from roadguard_vision.pipeline.pipeline import RecordedEvent, VisionPipeline
 from roadguard_vision.sources.base import FrameSource
+from roadguard_vision.sources.camera import CameraSource
 from roadguard_vision.sources.image import ImageSource
 from roadguard_vision.sources.video import VideoFileSource
 from roadguard_vision.storage.evidence_writer import EvidenceWriter
@@ -19,6 +20,13 @@ from app.models.analysis_session import AnalysisSession
 from app.models.enums import SourceType
 from app.services.storage_service import StorageService
 
+
+def parse_camera_index(source_name: str) -> int:
+    """Parse `camera:<index>` source names produced by AnalysisService.create_live_session."""
+    prefix, _, raw = source_name.partition(":")
+    if prefix != "camera" or not raw.isdigit() or int(raw) > 16:
+        raise SourceOpenError(f"Geçersiz kamera kaynağı: {source_name!r}")
+    return int(raw)
 
 @dataclass(frozen=True, slots=True)
 class VisionExecutionResult:
@@ -51,8 +59,10 @@ class VisionAdapter:
         min_track_frames: int = 3,
         detector: BaseDetector | None = None,
         evidence_writer_factory: Callable[[Path], EvidenceWriter] | None = None,
+        camera_source_factory: Callable[[int], FrameSource] | None = None,
     ) -> None:
         self._storage = storage_service
+        self._camera_source_factory = camera_source_factory or (lambda idx: CameraSource(idx))
         self._device_preference = device
         self._min_track_frames = min_track_frames
         self._evidence_writer_factory = evidence_writer_factory or (
@@ -91,6 +101,9 @@ class VisionAdapter:
             self._detector.load()
 
     def _build_source(self, session: AnalysisSession) -> FrameSource:
+        if session.source_type == SourceType.CAMERA.value:
+            return self._camera_source_factory(parse_camera_index(session.source_name))
+
         if not session.input_file_path:
             raise SourceOpenError(
                 f"Oturum {session.id} için analiz edilecek girdi dosyası yolu tanımlı değil."
