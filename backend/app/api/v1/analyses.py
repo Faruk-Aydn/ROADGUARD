@@ -139,6 +139,8 @@ def serialize_detection_item(
         status=detection.status,
         evidence=build_evidence_links(evidence),
         latest_history=serialize_history_item(latest_history),
+        latitude=detection.latitude,
+        longitude=detection.longitude,
     )
 
 

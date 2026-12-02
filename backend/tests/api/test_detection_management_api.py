@@ -1,0 +1,305 @@
+"""PostgreSQL integration tests for detection management, dashboard, and map endpoints (A7)."""
+
+from collections.abc import Generator
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+import pytest
+from alembic import command
+from alembic.config import Config
+from fastapi.testclient import TestClient
+from sqlalchemy import Engine, text
+
+from app.core.config import Settings, get_settings
+from app.core.security import hash_password
+from app.db.session import check_database_health, create_db_engine, create_session_factory
+from app.main import create_app
+from app.models import AnalysisSession, Detection, User
+from app.models.enums import SessionStatus, UserRole
+from tests.conftest import InvalidTestDatabaseConfigError, validate_test_database_url
+
+BACKEND_DIR = Path(__file__).resolve().parents[2]
+EMAIL_DOMAIN = "@a7mgmt.org"
+
+
+@pytest.fixture(scope="module")
+def pg_test_url() -> str:
+    settings = get_settings()
+    try:
+        url = validate_test_database_url(settings.test_database_url, settings.database_url)
+    except InvalidTestDatabaseConfigError as exc:
+        pytest.skip(str(exc))
+    ok, err = check_database_health(url, timeout_seconds=2)
+    if not ok:
+        pytest.skip(f"PostgreSQL test database (db-test) unavailable: {err}")
+    cfg = Config(str(BACKEND_DIR / "alembic.ini"))
+    cfg.set_main_option("script_location", str(BACKEND_DIR / "migrations"))
+    cfg.set_main_option("sqlalchemy.url", url.replace("%", "%%"))
+    command.upgrade(cfg, "head")
+    return url
+
+
+@pytest.fixture(scope="module")
+def pg_engine(pg_test_url: str) -> Generator[Engine, None, None]:
+    engine = create_db_engine(pg_test_url)
+    try:
+        yield engine
+    finally:
+        engine.dispose()
+
+
+def _wipe(engine: Engine) -> None:
+    factory = create_session_factory(engine)
+    with factory() as db:
+        for table in ("detection_status_history", "evidence", "detections", "analysis_sessions"):
+            db.execute(text(f"DELETE FROM {table}"))
+        db.execute(text(f"DELETE FROM users WHERE email LIKE '%{EMAIL_DOMAIN}'"))
+        db.commit()
+
+
+def _detection(session_id: int | None, idx: int, **overrides: object) -> Detection:
+    values: dict[str, object] = {
+        "event_key": f"a7-{session_id}-{idx}",
+        "session_id": session_id,
+        "track_id": idx,
+        "damage_type": "CRACK",
+        "raw_class_name": "longitudinal_crack",
+        "confidence": 0.6,
+        "priority_score": 50.0,
+        "priority_level": "MEDIUM",
+        "priority_breakdown": {"components": {}},
+        "bbox_x": 1,
+        "bbox_y": 1,
+        "bbox_width": 10,
+        "bbox_height": 10,
+        "frame_width": 100,
+        "frame_height": 100,
+        "detected_at": datetime(2026, 11, 20, 10, 0, tzinfo=UTC) + timedelta(days=idx),
+        "source_type": "VIDEO",
+        "source_name": f"yol_{idx}.mp4",
+        "status": "PENDING",
+    }
+    values.update(overrides)
+    return Detection(**values)
+
+
+@pytest.fixture
+def world(pg_engine: Engine) -> Generator[dict[str, int], None, None]:
+    _wipe(pg_engine)
+    factory = create_session_factory(pg_engine)
+    with factory() as db:
+        admin = User(
+            name="A7 Admin",
+            email=f"admin{EMAIL_DOMAIN}",
+            password_hash=hash_password("AdminPass123!"),
+            role=UserRole.ADMIN.value,
+            is_active=True,
+        )
+        op1 = User(
+            name="A7 Op1",
+            email=f"op1{EMAIL_DOMAIN}",
+            password_hash=hash_password("OpOnePass123!"),
+            role=UserRole.OPERATOR.value,
+            is_active=True,
+        )
+        op2 = User(
+            name="A7 Op2",
+            email=f"op2{EMAIL_DOMAIN}",
+            password_hash=hash_password("OpTwoPass123!"),
+            role=UserRole.OPERATOR.value,
+            is_active=True,
+        )
+        db.add_all([admin, op1, op2])
+        db.flush()
+        s1 = AnalysisSession(
+            source_type="VIDEO",
+            source_name="op1.mp4",
+            confidence_threshold=0.35,
+            status=SessionStatus.COMPLETED.value,
+            started_by=op1.id,
+        )
+        s2 = AnalysisSession(
+            source_type="VIDEO",
+            source_name="op2.mp4",
+            confidence_threshold=0.35,
+            status=SessionStatus.COMPLETED.value,
+            started_by=op2.id,
+        )
+        db.add_all([s1, s2])
+        db.flush()
+        db.add_all(
+            [
+                _detection(
+                    s1.id,
+                    0,
+                    damage_type="POTHOLE",
+                    raw_class_name="pothole",
+                    priority_level="CRITICAL",
+                    priority_score=91.0,
+                    confidence=0.9,
+                    latitude=39.92,
+                    longitude=32.85,
+                    source_name="=HYPERLINK(evil)",
+                ),
+                _detection(s1.id, 1, status="COMPLETED"),
+                _detection(s1.id, 2, priority_level="LOW", priority_score=10.0, confidence=0.4),
+                _detection(s2.id, 3, latitude=41.0, longitude=29.0),
+            ]
+        )
+        db.commit()
+        ids = {"s1": s1.id, "s2": s2.id}
+    try:
+        yield ids
+    finally:
+        _wipe(pg_engine)
+
+
+@pytest.fixture
+def api(pg_test_url: str, tmp_storage: Path) -> Generator[TestClient, None, None]:
+    settings = Settings(
+        environment="test",
+        database_url=pg_test_url,
+        test_database_url=pg_test_url,
+        storage_root=str(tmp_storage),
+    )
+    with TestClient(create_app(settings)) as client:
+        yield client
+
+
+def _login(client: TestClient, who: str, password: str) -> dict[str, str]:
+    resp = client.post(
+        "/api/v1/auth/login", json={"email": f"{who}{EMAIL_DOMAIN}", "password": password}
+    )
+    assert resp.status_code == 200
+    return {"X-CSRF-Token": resp.cookies.get("roadguard_csrf") or ""}
+
+
+def test_list_is_role_scoped_filtered_sorted_and_paginated(
+    api: TestClient, world: dict[str, int]
+) -> None:
+    assert api.get("/api/v1/detections").status_code == 401
+
+    _login(api, "op1", "OpOnePass123!")
+    resp = api.get("/api/v1/detections")
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["total"] == 3
+    assert all(item["session_id"] == world["s1"] for item in body["items"])
+
+    by_prio = api.get("/api/v1/detections", params={"sort_by": "priority_score"}).json()
+    assert by_prio["items"][0]["damage_type"] == "POTHOLE"
+    assert by_prio["items"][0]["latitude"] == pytest.approx(39.92)
+
+    assert api.get("/api/v1/detections", params={"damage_type": "POTHOLE"}).json()["total"] == 1
+    assert api.get("/api/v1/detections", params={"status": "COMPLETED"}).json()["total"] == 1
+    assert api.get("/api/v1/detections", params={"min_confidence": 0.5}).json()["total"] == 2
+    assert api.get("/api/v1/detections", params={"has_gps": "false"}).json()["total"] == 2
+    assert api.get("/api/v1/detections", params={"q": "yol_2"}).json()["total"] == 1
+    assert api.get("/api/v1/detections", params={"q": "%"}).json()["total"] == 0
+
+    page = api.get("/api/v1/detections", params={"limit": 2, "offset": 2}).json()
+    assert page["total"] == 3 and len(page["items"]) == 1
+
+    bad_range = api.get(
+        "/api/v1/detections",
+        params={"date_from": "2026-12-01T00:00:00Z", "date_to": "2026-11-01T00:00:00Z"},
+    )
+    assert bad_range.status_code == 422
+
+    _login(api, "admin", "AdminPass123!")
+    assert api.get("/api/v1/detections").json()["total"] == 4
+
+
+def test_status_change_writes_history_and_enforces_access(
+    api: TestClient, world: dict[str, int]
+) -> None:
+    headers = _login(api, "op1", "OpOnePass123!")
+    own = api.get("/api/v1/detections", params={"damage_type": "POTHOLE"}).json()["items"][0]
+
+    no_csrf = api.patch(f"/api/v1/detections/{own['id']}/status", json={"status": "PLANNED"})
+    assert no_csrf.status_code == 403
+
+    resp = api.patch(
+        f"/api/v1/detections/{own['id']}/status",
+        json={"status": "PLANNED", "description": "Ekip atandı"},
+        headers=headers,
+    )
+    assert resp.status_code == 200
+    detail = resp.json()
+    assert detail["status"] == "PLANNED"
+    last = detail["status_history"][-1]
+    assert (last["old_status"], last["new_status"], last["description"]) == (
+        "PENDING",
+        "PLANNED",
+        "Ekip atandı",
+    )
+
+    same = api.patch(
+        f"/api/v1/detections/{own['id']}/status", json={"status": "PLANNED"}, headers=headers
+    )
+    assert same.status_code == 409
+
+    invalid = api.patch(
+        f"/api/v1/detections/{own['id']}/status", json={"status": "DONE"}, headers=headers
+    )
+    assert invalid.status_code == 422
+
+    note = api.post(
+        f"/api/v1/detections/{own['id']}/notes",
+        json={"description": "Sahada doğrulandı"},
+        headers=headers,
+    )
+    assert note.status_code == 201
+    assert note.json()["entry_type"] == "REVIEW_NOTE"
+    history = api.get(f"/api/v1/detections/{own['id']}/history").json()
+    assert [h["entry_type"] for h in history] == ["STATUS_CHANGE", "REVIEW_NOTE"]
+
+    api.post("/api/v1/auth/logout", headers=headers)
+    headers2 = _login(api, "op2", "OpTwoPass123!")
+    forbidden = api.patch(
+        f"/api/v1/detections/{own['id']}/status", json={"status": "INVALID"}, headers=headers2
+    )
+    assert forbidden.status_code == 403
+    assert api.get(f"/api/v1/detections/{own['id']}/history").status_code == 403
+    assert api.get("/api/v1/detections/999999999").status_code == 404
+
+
+def test_csv_export_is_scoped_and_injection_safe(api: TestClient, world: dict[str, int]) -> None:
+    _login(api, "op1", "OpOnePass123!")
+    resp = api.get("/api/v1/detections/export")
+    assert resp.status_code == 200
+    assert resp.headers["content-type"].startswith("text/csv")
+    assert "attachment" in resp.headers["content-disposition"]
+    text_body = resp.content.decode("utf-8-sig")
+    lines = text_body.strip().splitlines()
+    assert lines[0].startswith("id,hasar_turu")
+    assert len(lines) == 4
+    assert "'=HYPERLINK(evil)" in text_body
+    assert "op2.mp4" not in text_body
+
+    filtered = api.get("/api/v1/detections/export", params={"damage_type": "POTHOLE"})
+    assert len(filtered.content.decode("utf-8-sig").strip().splitlines()) == 2
+
+
+def test_dashboard_summary_trends_and_map(api: TestClient, world: dict[str, int]) -> None:
+    _login(api, "op1", "OpOnePass123!")
+    summary = api.get("/api/v1/dashboard/summary").json()
+    assert summary["total"] == 3
+    assert summary["critical_open"] == 1
+    assert summary["by_damage_type"] == {"POTHOLE": 1, "CRACK": 2}
+    assert summary["by_status"] == {"PENDING": 2, "COMPLETED": 1}
+    assert summary["completion_rate"] == pytest.approx(1 / 3, abs=1e-4)
+    assert (summary["with_gps"], summary["without_gps"]) == (1, 2)
+    assert summary["critical"][0]["priority_level"] == "CRITICAL"
+    assert len(summary["recent"]) == 3
+
+    trends = api.get("/api/v1/dashboard/trends", params={"bucket": "day"}).json()
+    assert trends["timezone"] == "Europe/Istanbul"
+    assert sum(p["total"] for p in trends["points"]) == 3
+    assert trends["points"][0]["bucket_start"] == "2026-11-20"
+
+    incidents = api.get("/api/v1/map/incidents").json()
+    assert incidents["total_with_gps"] == 1
+    assert incidents["total_without_gps"] == 2
+    assert incidents["items"][0]["latitude"] == pytest.approx(39.92)
+    assert incidents["truncated"] is False

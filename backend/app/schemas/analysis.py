@@ -1,9 +1,9 @@
 """Pydantic response schemas for analysis sessions, detections, and authorized evidence."""
 
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class AnalysisCreateResponse(BaseModel):
@@ -87,6 +87,24 @@ class DetectionListItemResponse(BaseModel):
     status: str
     evidence: EvidenceLinksResponse | None
     latest_history: StatusHistoryItemResponse | None = None
+    latitude: float | None = None
+    longitude: float | None = None
+
+
+class DetectionListResponse(BaseModel):
+    items: list[DetectionListItemResponse]
+    total: int
+    limit: int
+    offset: int
+
+
+class DetectionStatusUpdateRequest(BaseModel):
+    status: Literal["PENDING", "PLANNED", "COMPLETED", "INVALID"]
+    description: str | None = Field(default=None, max_length=2000)
+
+
+class DetectionNoteCreateRequest(BaseModel):
+    description: str = Field(min_length=1, max_length=2000)
 
 
 class AnalysisResultsResponse(BaseModel):

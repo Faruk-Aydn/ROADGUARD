@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter
 
-from app.api.v1 import analyses, auth, detections, evidence, system
+from app.api.v1 import analyses, auth, detections, evidence, insights, system
 
 api_v1_router = APIRouter(prefix="/api/v1")
 api_v1_router.include_router(auth.router, prefix="/auth", tags=["auth"])
@@ -10,3 +10,5 @@ api_v1_router.include_router(analyses.router, prefix="/analyses", tags=["analyse
 api_v1_router.include_router(detections.router, prefix="/detections", tags=["detections"])
 api_v1_router.include_router(evidence.router, prefix="/evidence", tags=["evidence"])
 api_v1_router.include_router(system.router, prefix="/system", tags=["system"])
+api_v1_router.include_router(insights.dashboard_router, prefix="/dashboard", tags=["dashboard"])
+api_v1_router.include_router(insights.map_router, prefix="/map", tags=["map"])
