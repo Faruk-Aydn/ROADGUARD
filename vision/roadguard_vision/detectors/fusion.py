@@ -1,0 +1,177 @@
+"""Class-wise fusion of several detectors (e.g. crack model + pothole specialist).
+
+Each member contributes only the classes it is trusted for, with an optional per-member
+minimum confidence. Members run on the same frame; track IDs are namespaced per member so
+the deduplicator never merges tracks from different models.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, replace
+from pathlib import Path
+from typing import Any
+
+import yaml
+from pydantic import BaseModel, Field, model_validator
+
+from roadguard_vision.config import PipelineConfig, load_model_classes_config
+from roadguard_vision.detectors.base import BaseDetector
+from roadguard_vision.detectors.yolo_detector import YoloRoadDamageDetector
+from roadguard_vision.types import Detection, TrackedDetection
+
+TRACK_ID_STRIDE = 1_000_000
+
+
+class FusionMemberConfig(BaseModel):
+    name: str = Field(min_length=1)
+    weights: str
+    classes_config: str
+    use_classes: list[str] = Field(min_length=1)
+    min_confidence: float | None = Field(default=None, gt=0.0, le=1.0)
+
+
+class FusionConfig(BaseModel):
+    members: list[FusionMemberConfig] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def validate_disjoint(self) -> FusionConfig:
+        seen: set[str] = set()
+        for member in self.members:
+            overlap = seen & set(member.use_classes)
+            if overlap:
+                raise ValueError(f"Classes assigned to more than one member: {sorted(overlap)}")
+            seen |= set(member.use_classes)
+        return self
+
+
+def load_fusion_config(path: Path | str) -> FusionConfig:
+    raw = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
+    if not isinstance(raw, dict):
+        raise ValueError(f"Invalid fusion config structure in {path}")
+    return FusionConfig.model_validate(raw)
+
+
+@dataclass
+class FusionMember:
+    name: str
+    detector: BaseDetector
+    use_classes: frozenset[str]
+    min_confidence: float | None = None
+
+
+class FusionDetector(BaseDetector):
+    """Runs member detectors and keeps each member's assigned classes only."""
+
+    def __init__(self, members: list[FusionMember]) -> None:
+        if not members:
+            raise ValueError("FusionDetector requires at least one member.")
+        self._members = members
+        self._session_threshold = 0.35
+        # One collision-free class index space across members, in config order.
+        ordered = [name for m in members for name in sorted(m.use_classes)]
+        self._canonical_ids = {name: idx for idx, name in enumerate(ordered)}
+
+    @classmethod
+    def from_config(
+        cls,
+        config: FusionConfig,
+        *,
+        base_dir: Path,
+        pipeline_config: PipelineConfig | None = None,
+    ) -> FusionDetector:
+        def _resolve(raw: str) -> Path:
+            path = Path(raw)
+            return path if path.is_absolute() else (base_dir / path).resolve()
+
+        members = [
+            FusionMember(
+                name=m.name,
+                detector=YoloRoadDamageDetector(
+                    _resolve(m.weights),
+                    load_model_classes_config(_resolve(m.classes_config)),
+                    pipeline_config,
+                ),
+                use_classes=frozenset(m.use_classes),
+                min_confidence=m.min_confidence,
+            )
+            for m in config.members
+        ]
+        return cls(members)
+
+    @property
+    def members(self) -> list[FusionMember]:
+        return list(self._members)
+
+    def set_confidence_threshold(self, confidence_threshold: float) -> None:
+        """Session threshold; a member's own min_confidence takes precedence when set."""
+        if not (0.0 < confidence_threshold <= 1.0):
+            raise ValueError("confidence_threshold must be between 0.0 (exclusive) and 1.0.")
+        self._session_threshold = float(confidence_threshold)
+        for member in self._members:
+            setter = getattr(member.detector, "set_confidence_threshold", None)
+            if callable(setter):
+                setter(self._threshold_for(member))
+
+    def _threshold_for(self, member: FusionMember) -> float:
+        return (
+            member.min_confidence if member.min_confidence is not None else self._session_threshold
+        )
+
+    def _keep(self, member: FusionMember, det: Detection) -> bool:
+        return det.raw_class_name in member.use_classes and det.confidence >= self._threshold_for(
+            member
+        )
+
+    @property
+    def is_loaded(self) -> bool:
+        return all(m.detector.is_loaded for m in self._members)
+
+    @property
+    def device(self) -> str:
+        return self._members[0].detector.device
+
+    @property
+    def model_names(self) -> dict[int, str]:
+        return {idx: name for name, idx in self._canonical_ids.items()}
+
+    def _canonical(self, det: Detection) -> Detection:
+        return replace(det, class_id=self._canonical_ids[det.raw_class_name])
+
+    def load(self) -> None:
+        for member in self._members:
+            if not member.detector.is_loaded:
+                member.detector.load()
+            missing = member.use_classes - set(member.detector.model_names.values())
+            if missing:
+                raise ValueError(
+                    f"Fusion member '{member.name}' does not provide classes: {sorted(missing)}"
+                )
+
+    def detect(self, image: Any) -> list[Detection]:
+        out: list[Detection] = []
+        for member in self._members:
+            out.extend(
+                self._canonical(d) for d in member.detector.detect(image) if self._keep(member, d)
+            )
+        return out
+
+    def track(self, image: Any) -> list[TrackedDetection]:
+        out: list[TrackedDetection] = []
+        for idx, member in enumerate(self._members):
+            for tracked in member.detector.track(image):
+                if self._keep(member, tracked.detection):
+                    out.append(
+                        TrackedDetection(
+                            track_id=idx * TRACK_ID_STRIDE + tracked.track_id,
+                            detection=self._canonical(tracked.detection),
+                        )
+                    )
+        return out
+
+    def reset_tracker(self) -> None:
+        for member in self._members:
+            member.detector.reset_tracker()
+
+    def close(self) -> None:
+        for member in self._members:
+            member.detector.close()

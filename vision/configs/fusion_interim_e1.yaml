@@ -1,0 +1,12 @@
+# Interim class-wise fusion (A6.5): baseline keeps the cracks it is good at (AP@50 0.61-0.69);
+# potholes come from E1, trained on clean D40 labels (pothole AP@50 0.307 vs baseline 0.0016).
+# Enable with VISION_FUSION_CONFIG_PATH=./vision/configs/fusion_interim_e1.yaml
+members:
+  - name: cracks-baseline
+    weights: models/weights/rdd2022-yolov8s.pt
+    classes_config: vision/configs/model_classes.yaml
+    use_classes: [longitudinal_crack, transverse_crack, alligator_crack]
+  - name: pothole-e1
+    weights: C:/RoadGuardData/runs/finetune/E1_baseline_finetune_r2/weights/best.pt
+    classes_config: vision/configs/model_classes_e1.yaml
+    use_classes: [pothole]

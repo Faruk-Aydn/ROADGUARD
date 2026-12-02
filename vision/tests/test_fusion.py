@@ -1,0 +1,142 @@
+"""Class-wise fusion detector behaviour with fake member detectors."""
+
+from typing import Any
+
+import pytest
+
+from roadguard_vision.config import ModelClassesConfig
+from roadguard_vision.detectors.base import BaseDetector
+from roadguard_vision.detectors.fusion import (
+    TRACK_ID_STRIDE,
+    FusionConfig,
+    FusionDetector,
+    FusionMember,
+)
+from roadguard_vision.types import BoundingBox, DamageType, Detection, TrackedDetection
+
+
+def _det(cid: int, name: str, conf: float) -> Detection:
+    dtype = DamageType.POTHOLE if name == "pothole" else DamageType.CRACK
+    return Detection(cid, name, dtype, conf, BoundingBox(x=1, y=1, width=5, height=5))
+
+
+class _Fake(BaseDetector):
+    def __init__(self, names: dict[int, str], dets: list[Detection]) -> None:
+        self._names, self._dets, self._loaded = names, dets, False
+        self.threshold: float | None = None
+        self.reset_calls = 0
+
+    @property
+    def is_loaded(self) -> bool:
+        return self._loaded
+
+    @property
+    def device(self) -> str:
+        return "cpu"
+
+    @property
+    def model_names(self) -> dict[int, str]:
+        return self._names
+
+    def load(self) -> None:
+        self._loaded = True
+
+    def set_confidence_threshold(self, value: float) -> None:
+        self.threshold = value
+
+    def detect(self, image: Any) -> list[Detection]:
+        return list(self._dets)
+
+    def track(self, image: Any) -> list[TrackedDetection]:
+        return [TrackedDetection(track_id=7, detection=d) for d in self._dets]
+
+    def reset_tracker(self) -> None:
+        self.reset_calls += 1
+
+    def close(self) -> None:
+        self._loaded = False
+
+
+FOUR = {0: "longitudinal_crack", 1: "transverse_crack", 2: "alligator_crack", 3: "pothole"}
+
+
+def _fusion() -> tuple[FusionDetector, _Fake, _Fake]:
+    cracks = _Fake(FOUR, [_det(0, "longitudinal_crack", 0.6), _det(3, "pothole", 0.9)])
+    potholes = _Fake({0: "pothole"}, [_det(0, "pothole", 0.25), _det(0, "pothole", 0.1)])
+    fusion = FusionDetector(
+        [
+            FusionMember(
+                "cracks",
+                cracks,
+                frozenset({"longitudinal_crack", "transverse_crack", "alligator_crack"}),
+            ),
+            FusionMember("potholes", potholes, frozenset({"pothole"}), min_confidence=0.2),
+        ]
+    )
+    return fusion, cracks, potholes
+
+
+def test_fusion_keeps_assigned_classes_and_member_thresholds() -> None:
+    fusion, cracks, potholes = _fusion()
+    fusion.load()
+    fusion.set_confidence_threshold(0.35)
+    assert cracks.threshold == 0.35 and potholes.threshold == 0.2
+
+    dets = fusion.detect(None)
+    names = sorted(d.raw_class_name for d in dets)
+    # Crack model's pothole (wrong class for it) is dropped; specialist's 0.10 is below 0.20.
+    assert names == ["longitudinal_crack", "pothole"]
+    ids = {d.raw_class_name: d.class_id for d in dets}
+    assert ids["pothole"] != ids["longitudinal_crack"]
+    assert set(fusion.model_names.values()) == {
+        "longitudinal_crack",
+        "transverse_crack",
+        "alligator_crack",
+        "pothole",
+    }
+
+
+def test_fusion_namespaces_track_ids_and_resets_all_members() -> None:
+    fusion, cracks, potholes = _fusion()
+    fusion.load()
+    tracked = fusion.track(None)
+    assert sorted(t.track_id for t in tracked) == [7, TRACK_ID_STRIDE + 7]
+    fusion.reset_tracker()
+    assert cracks.reset_calls == potholes.reset_calls == 1
+
+
+def test_fusion_rejects_missing_or_overlapping_classes() -> None:
+    lonely = FusionDetector([FusionMember("p", _Fake({0: "pothole"}, []), frozenset({"rutting"}))])
+    with pytest.raises(ValueError, match="does not provide"):
+        lonely.load()
+    with pytest.raises(ValueError, match="more than one member"):
+        FusionConfig.model_validate(
+            {
+                "members": [
+                    {
+                        "name": "a",
+                        "weights": "a.pt",
+                        "classes_config": "a.yaml",
+                        "use_classes": ["pothole"],
+                    },
+                    {
+                        "name": "b",
+                        "weights": "b.pt",
+                        "classes_config": "b.yaml",
+                        "use_classes": ["pothole"],
+                    },
+                ]
+            }
+        )
+
+
+def test_specialist_class_subset_config_requires_explicit_flag() -> None:
+    mapping = {"pothole": {"damage_type": "POTHOLE", "rdd_code": "D40"}}
+    with pytest.raises(ValueError, match="missing"):
+        ModelClassesConfig.model_validate(
+            {"model_id": "x", "expected_classes": ["pothole"], "mapping": mapping}
+        )
+    cfg = ModelClassesConfig.model_validate(
+        {"model_id": "x", "expected_classes": ["pothole"], "mapping": mapping, "class_subset": True}
+    )
+    assert cfg.class_subset is True

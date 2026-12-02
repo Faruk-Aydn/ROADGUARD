@@ -89,7 +89,11 @@ class TrainingConfig:
 def resolve_repo_path(raw_path: str | Path, *, base_dir: Path = REPO_ROOT) -> Path:
     """Resolve a relative path against `base_dir` (default: repository root) without symlinking."""
     candidate = Path(raw_path)
-    return candidate.resolve() if candidate.is_absolute() else (base_dir / candidate).resolve()
+    return (
+        candidate.resolve()
+        if candidate.is_absolute()
+        else (base_dir / candidate).resolve()
+    )
 
 
 def _require_bool(raw: dict[str, Any], key: str) -> bool:
@@ -144,11 +148,15 @@ def load_training_config(config_path: Path) -> TrainingConfig:
         raise ValueError(f"Invalid YAML syntax in {resolved}: {exc}") from exc
 
     if not isinstance(raw, dict):
-        raise TypeError(f"Training config must be a YAML mapping, got {type(raw).__name__}.")
+        raise TypeError(
+            f"Training config must be a YAML mapping, got {type(raw).__name__}."
+        )
 
     missing = [key for key in _REQUIRED_KEYS if key not in raw]
     if missing:
-        raise ValueError(f"Missing required config keys in {resolved}: {', '.join(missing)}")
+        raise ValueError(
+            f"Missing required config keys in {resolved}: {', '.join(missing)}"
+        )
 
     cache_val = raw["cache"]
     if not (isinstance(cache_val, bool) or cache_val in {"ram", "disk"}):
@@ -156,19 +164,29 @@ def load_training_config(config_path: Path) -> TrainingConfig:
 
     optimizer = _require_non_empty_str(raw, "optimizer")
     if optimizer not in _ALLOWED_OPTIMIZERS:
-        raise ValueError(f"Unsupported optimizer '{optimizer}'. Allowed: {sorted(_ALLOWED_OPTIMIZERS)}")
+        raise ValueError(
+            f"Unsupported optimizer '{optimizer}'. Allowed: {sorted(_ALLOWED_OPTIMIZERS)}"
+        )
 
     imgsz = _require_int(raw, "imgsz", min_val=32)
     if imgsz % 32 != 0:
-        raise ValueError(f"'imgsz' must be a multiple of 32 for YOLO strides, got {imgsz}.")
+        raise ValueError(
+            f"'imgsz' must be a multiple of 32 for YOLO strides, got {imgsz}."
+        )
 
     expected_sha = _require_non_empty_str(raw, "expected_checkpoint_sha256").lower()
     if not re.fullmatch(r"[0-9a-f]{64}", expected_sha):
-        raise ValueError("'expected_checkpoint_sha256' must be a 64-character hex SHA256 digest.")
+        raise ValueError(
+            "'expected_checkpoint_sha256' must be a 64-character hex SHA256 digest."
+        )
 
     raw_manifest = raw.get("train_manifest")
-    if raw_manifest is not None and (not isinstance(raw_manifest, str) or not raw_manifest.strip()):
-        raise ValueError("'train_manifest' must be a non-empty string path when provided.")
+    if raw_manifest is not None and (
+        not isinstance(raw_manifest, str) or not raw_manifest.strip()
+    ):
+        raise ValueError(
+            "'train_manifest' must be a non-empty string path when provided."
+        )
 
     return TrainingConfig(
         model_checkpoint=_require_non_empty_str(raw, "model_checkpoint"),
@@ -239,18 +257,24 @@ def _verify_split_has_images(split_path: Path, split_label: str) -> None:
             for item in split_path.iterdir()
         )
         if not has_img:
-            raise ValueError(f"Split directory '{split_label}' contains no image files: {split_path}")
+            raise ValueError(
+                f"Split directory '{split_label}' contains no image files: {split_path}"
+            )
         return
     if split_path.is_file():
         entries = [
             ln.strip()
-            for ln in split_path.read_text(encoding="utf-8", errors="replace").splitlines()
+            for ln in split_path.read_text(
+                encoding="utf-8", errors="replace"
+            ).splitlines()
             if ln.strip()
         ]
         if not entries:
             raise ValueError(f"Split manifest '{split_label}' is empty: {split_path}")
         return
-    raise FileNotFoundError(f"Resolved '{split_label}' split path does not exist: {split_path}")
+    raise FileNotFoundError(
+        f"Resolved '{split_label}' split path does not exist: {split_path}"
+    )
 
 
 def validate_dataset_and_splits(
@@ -277,7 +301,9 @@ def validate_dataset_and_splits(
     try:
         ds_cfg = yaml.safe_load(dataset_yaml_path.read_text(encoding="utf-8"))
     except yaml.YAMLError as exc:
-        raise ValueError(f"Invalid dataset YAML syntax in {dataset_yaml_path}: {exc}") from exc
+        raise ValueError(
+            f"Invalid dataset YAML syntax in {dataset_yaml_path}: {exc}"
+        ) from exc
 
     if not isinstance(ds_cfg, dict):
         raise TypeError(f"Dataset YAML must be a mapping: {dataset_yaml_path}")
@@ -288,13 +314,19 @@ def validate_dataset_and_splits(
         raise FileNotFoundError(f"Dataset root directory not found: {root_dir}")
 
     if train_split not in ds_cfg:
-        raise KeyError(f"Train split '{train_split}' missing in dataset YAML: {dataset_yaml_path}")
+        raise KeyError(
+            f"Train split '{train_split}' missing in dataset YAML: {dataset_yaml_path}"
+        )
     if val_split not in ds_cfg:
-        raise KeyError(f"Validation split '{val_split}' missing in dataset YAML: {dataset_yaml_path}")
+        raise KeyError(
+            f"Validation split '{val_split}' missing in dataset YAML: {dataset_yaml_path}"
+        )
 
     names = ds_cfg.get("names")
     if not isinstance(names, (dict, list)) or len(names) == 0:
-        raise ValueError(f"Dataset YAML must define non-empty 'names': {dataset_yaml_path}")
+        raise ValueError(
+            f"Dataset YAML must define non-empty 'names': {dataset_yaml_path}"
+        )
 
     raw_train = str(ds_cfg[train_split]).strip()
     raw_val = str(ds_cfg[val_split]).strip()
@@ -322,9 +354,13 @@ def validate_dataset_and_splits(
         )
 
     if not resolved_train.exists():
-        raise FileNotFoundError(f"Resolved train split path does not exist: {resolved_train}")
+        raise FileNotFoundError(
+            f"Resolved train split path does not exist: {resolved_train}"
+        )
     if not resolved_val.exists():
-        raise FileNotFoundError(f"Resolved val split path does not exist: {resolved_val}")
+        raise FileNotFoundError(
+            f"Resolved val split path does not exist: {resolved_val}"
+        )
 
     _verify_split_has_images(resolved_train, "train")
     _verify_split_has_images(resolved_val, "val")
@@ -348,7 +384,9 @@ def validate_train_manifest(
     """Validate an external train manifest `.txt` without allowing val/internal_test leakage."""
     resolved_manifest = manifest_path.resolve()
     if not resolved_manifest.is_file() or resolved_manifest.suffix.lower() != ".txt":
-        raise FileNotFoundError(f"Train manifest `.txt` file not found: {resolved_manifest}")
+        raise FileNotFoundError(
+            f"Train manifest `.txt` file not found: {resolved_manifest}"
+        )
     if not expected_train_dir.is_dir():
         raise NotADirectoryError(
             f"Train manifest requires directory train split, got: {expected_train_dir}"
@@ -356,7 +394,9 @@ def validate_train_manifest(
 
     raw_lines = [
         ln.strip()
-        for ln in resolved_manifest.read_text(encoding="utf-8", errors="replace").splitlines()
+        for ln in resolved_manifest.read_text(
+            encoding="utf-8", errors="replace"
+        ).splitlines()
         if ln.strip()
     ]
     if not raw_lines:
@@ -366,7 +406,9 @@ def validate_train_manifest(
     ds_root = dataset_root.resolve()
     labels_dir = (ds_root / "labels" / train_root.name).resolve()
     if not labels_dir.is_dir():
-        raise FileNotFoundError(f"Expected train labels directory not found: {labels_dir}")
+        raise FileNotFoundError(
+            f"Expected train labels directory not found: {labels_dir}"
+        )
 
     existing_images = {
         entry.name
@@ -383,7 +425,11 @@ def validate_train_manifest(
     seen_unique: set[Path] = set()
     for line in raw_lines:
         cand = Path(line)
-        resolved_img = cand.resolve() if cand.is_absolute() else (resolved_manifest.parent / cand).resolve()
+        resolved_img = (
+            cand.resolve()
+            if cand.is_absolute()
+            else (resolved_manifest.parent / cand).resolve()
+        )
         if resolved_img in seen_unique:
             continue
         seen_unique.add(resolved_img)
@@ -398,18 +444,28 @@ def validate_train_manifest(
                 f"Manifest entry '{resolved_img}' references forbidden split path component."
             )
         if resolved_img.suffix.lower() not in _IMAGE_EXTENSIONS:
-            raise ValueError(f"Unsupported image extension in train manifest: {resolved_img}")
+            raise ValueError(
+                f"Unsupported image extension in train manifest: {resolved_img}"
+            )
         if resolved_img.parent == train_root:
             if resolved_img.name not in existing_images:
-                raise FileNotFoundError(f"Manifest image missing on disk: {resolved_img}")
+                raise FileNotFoundError(
+                    f"Manifest image missing on disk: {resolved_img}"
+                )
             if resolved_img.stem not in existing_label_stems:
                 raise FileNotFoundError(
                     f"Manifest label `.txt` missing for {resolved_img.name} in {labels_dir}"
                 )
         else:
             if not resolved_img.is_file():
-                raise FileNotFoundError(f"Manifest image missing on disk: {resolved_img}")
-            nested_lbl = ds_root / "labels" / resolved_img.relative_to(ds_root / "images").with_suffix(".txt")
+                raise FileNotFoundError(
+                    f"Manifest image missing on disk: {resolved_img}"
+                )
+            nested_lbl = (
+                ds_root
+                / "labels"
+                / resolved_img.relative_to(ds_root / "images").with_suffix(".txt")
+            )
             if not nested_lbl.is_file():
                 raise FileNotFoundError(f"Manifest label `.txt` missing: {nested_lbl}")
 
@@ -462,12 +518,18 @@ def write_resolved_dataset_yaml(
     if not isinstance(reread, dict):
         raise TypeError(f"Resolved dataset YAML must be a mapping: {output_yaml_path}")
     if "test" in reread or "internal_test" in reread:
-        raise ValueError(f"Forbidden test key found in resolved dataset YAML: {output_yaml_path}")
+        raise ValueError(
+            f"Forbidden test key found in resolved dataset YAML: {output_yaml_path}"
+        )
     reread_root = Path(str(reread.get("path") or ""))
     if not reread_root.is_absolute() or reread_root.resolve() != info["dataset_root"]:
-        raise ValueError(f"Resolved dataset YAML 'path' must be absolute: {output_yaml_path}")
+        raise ValueError(
+            f"Resolved dataset YAML 'path' must be absolute: {output_yaml_path}"
+        )
     if reread.get("train") != train_entry or reread.get("val") != info["raw_val"]:
-        raise ValueError(f"Resolved dataset YAML splits mismatch source: {output_yaml_path}")
+        raise ValueError(
+            f"Resolved dataset YAML splits mismatch source: {output_yaml_path}"
+        )
     if not reread.get("names"):
         raise ValueError(f"Resolved dataset YAML missing 'names': {output_yaml_path}")
 
@@ -481,7 +543,11 @@ def validate_output_paths(
 ) -> Path:
     """Ensure safe experiment naming, zero collision with baseline weights, and no overwrite."""
     clean_name = experiment_name.strip()
-    if not clean_name or not _EXPERIMENT_NAME_RE.fullmatch(clean_name) or clean_name in {".", ".."}:
+    if (
+        not clean_name
+        or not _EXPERIMENT_NAME_RE.fullmatch(clean_name)
+        or clean_name in {".", ".."}
+    ):
         raise ValueError(
             f"Invalid experiment name '{experiment_name}'. "
             "Use alphanumeric characters, '_', '-', or '.' without path separators."
@@ -683,7 +749,9 @@ def build_experiment_metadata(
 def write_experiment_metadata(experiment_dir: Path, metadata: dict[str, Any]) -> Path:
     """Persist experiment metadata JSON inside the isolated experiment directory."""
     meta_path = experiment_dir / "experiment_metadata.json"
-    meta_path.write_text(json.dumps(metadata, indent=2, ensure_ascii=False), encoding="utf-8")
+    meta_path.write_text(
+        json.dumps(metadata, indent=2, ensure_ascii=False), encoding="utf-8"
+    )
     return meta_path
 
 
@@ -701,7 +769,9 @@ def execute_training(
     config = load_training_config(resolved_config_path)
 
     weights_path = resolve_repo_path(config.model_checkpoint)
-    actual_sha256 = verify_checkpoint_integrity(weights_path, config.expected_checkpoint_sha256)
+    actual_sha256 = verify_checkpoint_integrity(
+        weights_path, config.expected_checkpoint_sha256
+    )
 
     dataset_yaml_path = resolve_repo_path(config.dataset_yaml)
     split_paths = validate_dataset_and_splits(
@@ -710,7 +780,9 @@ def execute_training(
         val_split=config.val_split,
     )
     train_manifest_path = (
-        resolve_repo_path(config.train_manifest) if config.train_manifest is not None else None
+        resolve_repo_path(config.train_manifest)
+        if config.train_manifest is not None
+        else None
     )
     manifest_stats = (
         validate_train_manifest(
@@ -742,7 +814,9 @@ def execute_training(
     output_fn(summary)
 
     if dry_run:
-        output_fn("[DRY-RUN] All validations passed. Training was NOT started and no files were created.")
+        output_fn(
+            "[DRY-RUN] All validations passed. Training was NOT started and no files were created."
+        )
         return {
             "status": "dry_run_ok",
             "experiment_name": experiment_name.strip(),
@@ -776,7 +850,9 @@ def execute_training(
         encoding="utf-8",
     )
     logger = _setup_file_logger(experiment_dir / "training.log")
-    logger.info("Starting RoadGuard fine-tuning experiment '%s'", experiment_name.strip())
+    logger.info(
+        "Starting RoadGuard fine-tuning experiment '%s'", experiment_name.strip()
+    )
     logger.info("Resolved Ultralytics dataset YAML: %s", resolved_ds_yaml)
     logger.info("\n%s", summary)
 
@@ -841,7 +917,11 @@ def execute_training(
         metadata["finished_at_utc"] = datetime.now(UTC).isoformat()
         metadata["trained_weights_path"] = trained_path
         meta_path = write_experiment_metadata(experiment_dir, metadata)
-        logger.info("Experiment '%s' completed. Metadata: %s", experiment_name.strip(), meta_path)
+        logger.info(
+            "Experiment '%s' completed. Metadata: %s",
+            experiment_name.strip(),
+            meta_path,
+        )
         return metadata
     except Exception as exc:
         metadata["status"] = "failed"
@@ -849,7 +929,9 @@ def execute_training(
         metadata["error"] = f"{type(exc).__name__}: {exc}"
         write_experiment_metadata(experiment_dir, metadata)
         logger.exception("Experiment '%s' failed", experiment_name.strip())
-        raise RuntimeError(f"Training experiment '{experiment_name.strip()}' failed: {exc}") from exc
+        raise RuntimeError(
+            f"Training experiment '{experiment_name.strip()}' failed: {exc}"
+        ) from exc
     finally:
         for handler in list(logger.handlers):
             handler.close()
@@ -887,7 +969,15 @@ def main(argv: list[str] | None = None) -> int:
     try:
         execute_training(args.config, args.experiment, dry_run=args.dry_run)
         return 0
-    except (ValueError, TypeError, FileNotFoundError, FileExistsError, KeyError, RuntimeError, OSError) as exc:
+    except (
+        ValueError,
+        TypeError,
+        FileNotFoundError,
+        FileExistsError,
+        KeyError,
+        RuntimeError,
+        OSError,
+    ) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1
 

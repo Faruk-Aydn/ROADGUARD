@@ -42,6 +42,9 @@ class ModelClassesConfig(BaseModel):
     weights_sha256: str | None = None
     expected_classes: list[str] = Field(min_length=1)
     mapping: dict[str, ClassMappingEntry]
+    # A specialist model (e.g. pothole-only) may cover a subset of RDD codes when it is
+    # combined with other models through a fusion configuration.
+    class_subset: bool = False
 
     @model_validator(mode="after")
     def validate_mapping_completeness(self) -> "ModelClassesConfig":
@@ -55,7 +58,10 @@ class ModelClassesConfig(BaseModel):
         rdd_codes = [self.mapping[name].rdd_code for name in self.expected_classes]
         if len(set(rdd_codes)) != len(rdd_codes):
             raise ValueError("Duplicate RDD codes found in mapping for expected_classes.")
-        if set(rdd_codes) != REQUIRED_RDD_CODES:
+        if self.class_subset:
+            if not set(rdd_codes) <= REQUIRED_RDD_CODES:
+                raise ValueError("Specialist mapping uses unknown RDD2022 codes.")
+        elif set(rdd_codes) != REQUIRED_RDD_CODES:
             missing_codes = sorted(REQUIRED_RDD_CODES - set(rdd_codes))
             raise ValueError(f"Mapping must cover all RDD2022 codes; missing: {missing_codes}")
 

@@ -138,6 +138,51 @@ export function SystemPage() {
         </Card>
       </div>
 
+      {m.fusion_members.length > 0 && (
+        <Card>
+          <CardHeader>
+            <div>
+              <CardTitle>Model Birleştirme (Fusion)</CardTitle>
+              <CardDescription>
+                Her sınıf yalnızca güvenilen modelden alınır; worker bu yapılandırmayla çalışır
+              </CardDescription>
+            </div>
+          </CardHeader>
+          <table className="w-full text-left text-sm">
+            <thead className="text-xs text-[var(--rg-text-secondary)]">
+              <tr>
+                <th scope="col" className="pb-2 font-semibold">Üye</th>
+                <th scope="col" className="pb-2 font-semibold">Ağırlık</th>
+                <th scope="col" className="pb-2 font-semibold">Sınıflar</th>
+                <th scope="col" className="pb-2 font-semibold">Min. güven</th>
+                <th scope="col" className="pb-2 font-semibold">Bütünlük</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[var(--rg-border)]">
+              {m.fusion_members.map((f) => (
+                <tr key={f.name}>
+                  <td className="py-2 font-medium">{f.name}</td>
+                  <td className="py-2 text-xs">{f.weights_file}</td>
+                  <td className="py-2 text-xs">
+                    {f.use_classes.map((c) => RAW_CLASS_LABELS[c] ?? c).join(", ")}
+                  </td>
+                  <td className="py-2 text-xs">{f.min_confidence ?? "oturum eşiği"}</td>
+                  <td className="py-2 text-xs">
+                    {!f.weights_present ? (
+                      <span className="text-[#DC2626]">Dosya yok</span>
+                    ) : f.sha256_verified ? (
+                      <span className="text-[#16A34A]">Doğrulandı</span>
+                    ) : (
+                      <span className="text-[#D97706]">Doğrulanmadı</span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Card>
+      )}
+
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader>

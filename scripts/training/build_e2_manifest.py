@@ -14,13 +14,17 @@ from scripts.training.train_rdd2022 import (
 )
 
 DEFAULT_DATASET_YAML = Path("C:/RoadGuardData/RDD2022/prepared/rdd2022_yolo/data.yaml")
-DEFAULT_E2_MANIFEST = Path("C:/RoadGuardData/RDD2022/prepared/a6_4_manifests/e2_train_2x_pothole.txt")
+DEFAULT_E2_MANIFEST = Path(
+    "C:/RoadGuardData/RDD2022/prepared/a6_4_manifests/e2_train_2x_pothole.txt"
+)
 
 
 def _image_contains_class(label_path: Path, target_class_id: int) -> bool:
     if not label_path.is_file():
         return False
-    for raw_line in label_path.read_text(encoding="utf-8", errors="replace").splitlines():
+    for raw_line in label_path.read_text(
+        encoding="utf-8", errors="replace"
+    ).splitlines():
         parts = raw_line.strip().split()
         if not parts:
             continue
@@ -53,7 +57,9 @@ def build_pothole_oversampled_manifest(
     dataset_root: Path = info["dataset_root"]
     train_dir: Path = info["train_path"]
     if not train_dir.is_dir():
-        raise NotADirectoryError(f"Expected directory for train split, got: {train_dir}")
+        raise NotADirectoryError(
+            f"Expected directory for train split, got: {train_dir}"
+        )
 
     labels_dir = (dataset_root / "labels" / train_dir.name).resolve()
     if not labels_dir.is_dir():
@@ -119,7 +125,14 @@ def main(argv: list[str] | None = None) -> int:
         )
         print(json.dumps(stats, indent=2, ensure_ascii=False))
         return 0
-    except (ValueError, TypeError, FileNotFoundError, NotADirectoryError, KeyError, OSError) as exc:
+    except (
+        ValueError,
+        TypeError,
+        FileNotFoundError,
+        NotADirectoryError,
+        KeyError,
+        OSError,
+    ) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1
 

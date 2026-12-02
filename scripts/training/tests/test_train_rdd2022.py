@@ -44,8 +44,12 @@ def _create_fixture_workspace(tmp_path: Path) -> dict[str, Any]:
     (ds_dir / "images" / "internal_test" / "sample_test.jpg").write_bytes(b"fake-jpg")
     (ds_dir / "labels" / "train").mkdir(parents=True)
     (ds_dir / "labels" / "val").mkdir(parents=True)
-    (ds_dir / "labels" / "train" / "sample_train.txt").write_text("0 0.5 0.5 0.2 0.2\n", encoding="utf-8")
-    (ds_dir / "labels" / "val" / "sample_val.txt").write_text("3 0.5 0.5 0.2 0.2\n", encoding="utf-8")
+    (ds_dir / "labels" / "train" / "sample_train.txt").write_text(
+        "0 0.5 0.5 0.2 0.2\n", encoding="utf-8"
+    )
+    (ds_dir / "labels" / "val" / "sample_val.txt").write_text(
+        "3 0.5 0.5 0.2 0.2\n", encoding="utf-8"
+    )
     ds_yaml = ds_dir / "data.yaml"
     ds_yaml.write_text(
         yaml.safe_dump(
@@ -54,7 +58,12 @@ def _create_fixture_workspace(tmp_path: Path) -> dict[str, Any]:
                 "train": "images/train",
                 "val": "images/val",
                 "test": "images/internal_test",
-                "names": {0: "longitudinal_crack", 1: "transverse_crack", 2: "alligator_crack", 3: "pothole"},
+                "names": {
+                    0: "longitudinal_crack",
+                    1: "transverse_crack",
+                    2: "alligator_crack",
+                    3: "pothole",
+                },
             },
             sort_keys=False,
         ),
@@ -128,7 +137,9 @@ def test_invalid_yaml_or_schema_rejected(tmp_path: Path) -> None:
 def test_missing_checkpoint_and_wrong_sha256_rejected(tmp_path: Path) -> None:
     fx = _create_fixture_workspace(tmp_path)
 
-    missing_ckpt_cfg = dict(fx["cfg_data"], model_checkpoint=str(tmp_path / "missing.pt"))
+    missing_ckpt_cfg = dict(
+        fx["cfg_data"], model_checkpoint=str(tmp_path / "missing.pt")
+    )
     p1 = tmp_path / "missing_ckpt.yaml"
     p1.write_text(yaml.safe_dump(missing_ckpt_cfg), encoding="utf-8")
     with pytest.raises(FileNotFoundError, match="checkpoint"):
@@ -163,7 +174,10 @@ def test_missing_dataset_yaml_and_invalid_split_path_rejected(tmp_path: Path) ->
         encoding="utf-8",
     )
     p2 = tmp_path / "bad_split_cfg.yaml"
-    p2.write_text(yaml.safe_dump(dict(fx["cfg_data"], dataset_yaml=str(bad_split_yaml))), encoding="utf-8")
+    p2.write_text(
+        yaml.safe_dump(dict(fx["cfg_data"], dataset_yaml=str(bad_split_yaml))),
+        encoding="utf-8",
+    )
     with pytest.raises(FileNotFoundError, match="train split path does not exist"):
         tr.execute_training(p2, "E1_test", dry_run=True, gpu_inspector=_fake_gpu_info)
 
@@ -172,9 +186,13 @@ def test_internal_test_rejected_as_training_input(tmp_path: Path) -> None:
     fx = _create_fixture_workspace(tmp_path)
 
     p_split = tmp_path / "cfg_test_split.yaml"
-    p_split.write_text(yaml.safe_dump(dict(fx["cfg_data"], train_split="test")), encoding="utf-8")
+    p_split.write_text(
+        yaml.safe_dump(dict(fx["cfg_data"], train_split="test")), encoding="utf-8"
+    )
     with pytest.raises(ValueError, match="internal_test/test"):
-        tr.execute_training(p_split, "E1_test", dry_run=True, gpu_inspector=_fake_gpu_info)
+        tr.execute_training(
+            p_split, "E1_test", dry_run=True, gpu_inspector=_fake_gpu_info
+        )
 
     leaked_ds_yaml = fx["ds_dir"] / "leaked.yaml"
     leaked_ds_yaml.write_text(
@@ -189,9 +207,14 @@ def test_internal_test_rejected_as_training_input(tmp_path: Path) -> None:
         encoding="utf-8",
     )
     p_path = tmp_path / "cfg_leaked_path.yaml"
-    p_path.write_text(yaml.safe_dump(dict(fx["cfg_data"], dataset_yaml=str(leaked_ds_yaml))), encoding="utf-8")
+    p_path.write_text(
+        yaml.safe_dump(dict(fx["cfg_data"], dataset_yaml=str(leaked_ds_yaml))),
+        encoding="utf-8",
+    )
     with pytest.raises(ValueError, match="internal_test/test"):
-        tr.execute_training(p_path, "E1_test", dry_run=True, gpu_inspector=_fake_gpu_info)
+        tr.execute_training(
+            p_path, "E1_test", dry_run=True, gpu_inspector=_fake_gpu_info
+        )
 
 
 def test_existing_experiment_and_baseline_collision_prevented(tmp_path: Path) -> None:
@@ -200,13 +223,20 @@ def test_existing_experiment_and_baseline_collision_prevented(tmp_path: Path) ->
     existing_exp = fx["project_dir"] / "E1_baseline_finetune"
     existing_exp.mkdir(parents=True)
     with pytest.raises(FileExistsError, match="already exists"):
-        tr.execute_training(fx["cfg_path"], "E1_baseline_finetune", dry_run=True, gpu_inspector=_fake_gpu_info)
+        tr.execute_training(
+            fx["cfg_path"],
+            "E1_baseline_finetune",
+            dry_run=True,
+            gpu_inspector=_fake_gpu_info,
+        )
 
     collision_cfg = dict(fx["cfg_data"], project_dir=str(fx["weights_path"].parent))
     p_col = tmp_path / "collision.yaml"
     p_col.write_text(yaml.safe_dump(collision_cfg), encoding="utf-8")
     with pytest.raises(ValueError, match="baseline checkpoint directory"):
-        tr.execute_training(p_col, "E1_baseline_finetune", dry_run=True, gpu_inspector=_fake_gpu_info)
+        tr.execute_training(
+            p_col, "E1_baseline_finetune", dry_run=True, gpu_inspector=_fake_gpu_info
+        )
 
 
 def test_dry_run_does_not_start_training_or_create_files(tmp_path: Path) -> None:
@@ -235,7 +265,9 @@ def test_dry_run_does_not_start_training_or_create_files(tmp_path: Path) -> None
     assert any("[DRY-RUN]" in line for line in printed)
 
 
-def test_cuda_unavailable_raises_clear_error(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_cuda_unavailable_raises_clear_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     fx = _create_fixture_workspace(tmp_path)
     monkeypatch.setattr(tr.torch.cuda, "is_available", lambda: False)
 
@@ -321,7 +353,9 @@ def test_write_resolved_dataset_yaml_resolves_dot_path_and_excludes_test(
     assert tr.compute_file_sha256(fx["ds_yaml"]) == orig_sha
 
 
-def test_resolved_dataset_rejects_missing_empty_or_escaping_splits(tmp_path: Path) -> None:
+def test_resolved_dataset_rejects_missing_empty_or_escaping_splits(
+    tmp_path: Path,
+) -> None:
     fx = _create_fixture_workspace(tmp_path)
     outside_dir = tmp_path / "outside_train"
     outside_dir.mkdir()
@@ -340,13 +374,17 @@ def test_resolved_dataset_rejects_missing_empty_or_escaping_splits(tmp_path: Pat
         encoding="utf-8",
     )
     with pytest.raises(ValueError, match="escapes dataset root"):
-        tr.validate_dataset_and_splits(escape_yaml, train_split="train", val_split="val")
+        tr.validate_dataset_and_splits(
+            escape_yaml, train_split="train", val_split="val"
+        )
 
     # Remove val images -> empty val split must fail clearly
     for item in (fx["ds_dir"] / "images" / "val").iterdir():
         item.unlink()
     with pytest.raises(ValueError, match="contains no image files"):
-        tr.validate_dataset_and_splits(fx["ds_yaml"], train_split="train", val_split="val")
+        tr.validate_dataset_and_splits(
+            fx["ds_yaml"], train_split="train", val_split="val"
+        )
 
     # Missing train directory must fail clearly
     missing_train_yaml = fx["ds_dir"] / "missing_train.yaml"
@@ -362,7 +400,9 @@ def test_resolved_dataset_rejects_missing_empty_or_escaping_splits(tmp_path: Pat
         encoding="utf-8",
     )
     with pytest.raises(FileNotFoundError, match="train split path does not exist"):
-        tr.validate_dataset_and_splits(missing_train_yaml, train_split="train", val_split="val")
+        tr.validate_dataset_and_splits(
+            missing_train_yaml, train_split="train", val_split="val"
+        )
 
 
 def test_build_and_validate_e2_pothole_oversampled_manifest(tmp_path: Path) -> None:
@@ -383,7 +423,10 @@ def test_build_and_validate_e2_pothole_oversampled_manifest(tmp_path: Path) -> N
     lines = manifest_out.read_text(encoding="utf-8").splitlines()
     assert len(lines) == 3
     assert lines.count(str(pothole_img.resolve())) == 2
-    assert all("internal_test" not in ln and "\\val\\" not in ln and "/val/" not in ln for ln in lines)
+    assert all(
+        "internal_test" not in ln and "\\val\\" not in ln and "/val/" not in ln
+        for ln in lines
+    )
 
     val_stats = tr.validate_train_manifest(
         manifest_out,
@@ -395,34 +438,50 @@ def test_build_and_validate_e2_pothole_oversampled_manifest(tmp_path: Path) -> N
     assert val_stats["duplicate_entries"] == 1
 
 
-def test_train_manifest_rejects_val_internal_test_or_missing_files(tmp_path: Path) -> None:
+def test_train_manifest_rejects_val_internal_test_or_missing_files(
+    tmp_path: Path,
+) -> None:
     fx = _create_fixture_workspace(tmp_path)
     train_dir = fx["ds_dir"] / "images" / "train"
 
     bad_val = tmp_path / "bad_val.txt"
-    bad_val.write_text(str((fx["ds_dir"] / "images" / "val" / "sample_val.jpg").resolve()) + "\n", encoding="utf-8")
-    with pytest.raises(ValueError, match="escapes train split directory"):
-        tr.validate_train_manifest(bad_val, expected_train_dir=train_dir, dataset_root=fx["ds_dir"])
-
-    bad_test = tmp_path / "bad_test.txt"
-    bad_test.write_text(
-        str((fx["ds_dir"] / "images" / "internal_test" / "sample_test.jpg").resolve()) + "\n",
+    bad_val.write_text(
+        str((fx["ds_dir"] / "images" / "val" / "sample_val.jpg").resolve()) + "\n",
         encoding="utf-8",
     )
     with pytest.raises(ValueError, match="escapes train split directory"):
-        tr.validate_train_manifest(bad_test, expected_train_dir=train_dir, dataset_root=fx["ds_dir"])
+        tr.validate_train_manifest(
+            bad_val, expected_train_dir=train_dir, dataset_root=fx["ds_dir"]
+        )
+
+    bad_test = tmp_path / "bad_test.txt"
+    bad_test.write_text(
+        str((fx["ds_dir"] / "images" / "internal_test" / "sample_test.jpg").resolve())
+        + "\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="escapes train split directory"):
+        tr.validate_train_manifest(
+            bad_test, expected_train_dir=train_dir, dataset_root=fx["ds_dir"]
+        )
 
     missing_img = tmp_path / "missing_img.txt"
-    missing_img.write_text(str((train_dir / "ghost.jpg").resolve()) + "\n", encoding="utf-8")
+    missing_img.write_text(
+        str((train_dir / "ghost.jpg").resolve()) + "\n", encoding="utf-8"
+    )
     with pytest.raises(FileNotFoundError, match="image missing"):
-        tr.validate_train_manifest(missing_img, expected_train_dir=train_dir, dataset_root=fx["ds_dir"])
+        tr.validate_train_manifest(
+            missing_img, expected_train_dir=train_dir, dataset_root=fx["ds_dir"]
+        )
 
     no_lbl_img = train_dir / "nolabel.jpg"
     no_lbl_img.write_bytes(b"jpg")
     missing_lbl = tmp_path / "missing_lbl.txt"
     missing_lbl.write_text(str(no_lbl_img.resolve()) + "\n", encoding="utf-8")
     with pytest.raises(FileNotFoundError, match="label `.txt` missing"):
-        tr.validate_train_manifest(missing_lbl, expected_train_dir=train_dir, dataset_root=fx["ds_dir"])
+        tr.validate_train_manifest(
+            missing_lbl, expected_train_dir=train_dir, dataset_root=fx["ds_dir"]
+        )
 
 
 def test_e2_config_dry_run_and_resolved_yaml_with_manifest(tmp_path: Path) -> None:

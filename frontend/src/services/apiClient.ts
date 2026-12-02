@@ -319,6 +319,14 @@ export interface ModelInfoResponse {
   avg_fps: number | null;
   avg_latency_ms: number | null;
   recent_errors: { id: number; component: string; level: string; message: string; created_at: string }[];
+  fusion_members: {
+    name: string;
+    weights_file: string;
+    weights_present: boolean;
+    sha256_verified: boolean;
+    use_classes: string[];
+    min_confidence: number | null;
+  }[];
 }
 
 export function getModelInfo(): Promise<ModelInfoResponse> {

@@ -176,6 +176,15 @@ class RecentErrorInfo(BaseModel):
     created_at: datetime
 
 
+class FusionMemberInfo(BaseModel):
+    name: str
+    weights_file: str
+    weights_present: bool
+    sha256_verified: bool
+    use_classes: list[str]
+    min_confidence: float | None
+
+
 class ModelInfoResponse(BaseModel):
     model_id: str | None
     weights_file: str
@@ -193,6 +202,7 @@ class ModelInfoResponse(BaseModel):
     avg_fps: float | None
     avg_latency_ms: float | None
     recent_errors: list[RecentErrorInfo]
+    fusion_members: list[FusionMemberInfo] = []
 
 
 _SHA_CACHE: dict[tuple[str, int, int], str] = {}
@@ -265,7 +275,30 @@ def get_model_info(
         .all()
     )
 
+    fusion_members: list[FusionMemberInfo] = []
+    fusion_path = settings.resolved_fusion_config_path
+    if fusion_path is not None:
+        fusion_cfg = _load_class_config(fusion_path)
+        for member in fusion_cfg.get("members") or []:
+            m_weights = settings._resolve_repo_path(str(member.get("weights", "")))
+            m_cfg = _load_class_config(
+                settings._resolve_repo_path(str(member.get("classes_config", "")))
+            )
+            m_present = m_weights.is_file()
+            m_sha = _file_sha256(m_weights) if m_present else None
+            fusion_members.append(
+                FusionMemberInfo(
+                    name=str(member.get("name", "")),
+                    weights_file=m_weights.name,
+                    weights_present=m_present,
+                    sha256_verified=bool(m_sha and m_sha == m_cfg.get("weights_sha256")),
+                    use_classes=[str(c) for c in member.get("use_classes") or []],
+                    min_confidence=member.get("min_confidence"),
+                )
+            )
+
     return ModelInfoResponse(
+        fusion_members=fusion_members,
         model_id=class_cfg.get("model_id"),
         weights_file=weights_path.name,
         weights_present=present,

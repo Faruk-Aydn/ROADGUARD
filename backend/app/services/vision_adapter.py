@@ -6,6 +6,7 @@ from pathlib import Path
 
 from roadguard_vision.config import PipelineConfig, load_model_classes_config
 from roadguard_vision.detectors.base import BaseDetector
+from roadguard_vision.detectors.fusion import FusionDetector, load_fusion_config
 from roadguard_vision.detectors.yolo_detector import YoloRoadDamageDetector
 from roadguard_vision.errors import SourceOpenError
 from roadguard_vision.pipeline.pipeline import RecordedEvent, VisionPipeline
@@ -16,6 +17,7 @@ from roadguard_vision.sources.video import VideoFileSource
 from roadguard_vision.storage.evidence_writer import EvidenceWriter
 from roadguard_vision.types import FrameResult
 
+from app.core.config import REPO_ROOT
 from app.models.analysis_session import AnalysisSession
 from app.models.enums import SourceType
 from app.services.storage_service import StorageService
@@ -60,6 +62,7 @@ class VisionAdapter:
         detector: BaseDetector | None = None,
         evidence_writer_factory: Callable[[Path], EvidenceWriter] | None = None,
         camera_source_factory: Callable[[int], FrameSource] | None = None,
+        fusion_config_path: Path | str | None = None,
     ) -> None:
         self._storage = storage_service
         self._camera_source_factory = camera_source_factory or (lambda idx: CameraSource(idx))
@@ -71,6 +74,13 @@ class VisionAdapter:
 
         if detector is not None:
             self._detector: BaseDetector = detector
+        elif fusion_config_path is not None:
+            fusion_path = Path(fusion_config_path)
+            self._detector = FusionDetector.from_config(
+                load_fusion_config(fusion_path),
+                base_dir=REPO_ROOT,
+                pipeline_config=PipelineConfig(device=device, min_track_frames=min_track_frames),
+            )
         else:
             if weights_path is None or classes_config_path is None:
                 raise ValueError(

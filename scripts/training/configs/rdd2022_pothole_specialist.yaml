@@ -1,0 +1,40 @@
+# RoadGuard A6.5 — single-class pothole (D40) specialist, used with the crack model via fusion.
+# Dataset is derived by scripts/training/build_pothole_specialist.py (train: all pothole images +
+# 1.5x hard negatives; val/internal_test: full splits, pothole labels only).
+# Starts from the baseline checkpoint (road texture features); the 4-class head is replaced
+# by a 1-class head automatically because the dataset declares a single class.
+
+model_checkpoint: "models/weights/rdd2022-yolov8s.pt"
+expected_checkpoint_sha256: "94945fc2d4fe22f6c846109030e90411d342fafd86e63c7ac0aa396e364dfc55"
+
+dataset_yaml: "C:/RoadGuardData/RDD2022/prepared/pothole_specialist/data.yaml"
+train_split: "train"
+val_split: "val"
+
+# Small/distant potholes need resolution; 640/batch 2 fits the RTX 3050 (A6.4.2 S3).
+imgsz: 640
+batch: 2
+workers: 2
+cache: false
+device: "0"
+amp: true
+
+optimizer: "AdamW"
+lr0: 0.0005
+lrf: 0.05
+cos_lr: true
+weight_decay: 0.0005
+
+warmup_epochs: 3.0
+epochs: 30
+patience: 8
+
+mosaic: 1.0
+mixup: 0.0
+close_mosaic: 5
+
+freeze: 0
+seed: 42
+deterministic: true
+
+project_dir: "C:/RoadGuardData/runs/finetune"

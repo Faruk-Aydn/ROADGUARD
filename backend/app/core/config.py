@@ -43,6 +43,9 @@ class Settings(BaseSettings):
     model_weights_path: str = "./models/weights/rdd2022-yolov8s.pt"
     model_classes_config_path: str = "./vision/configs/model_classes.yaml"
     vision_device: str = "auto"
+    # Optional class-wise fusion (e.g. crack model + pothole specialist); overrides the
+    # single model_weights_path/model_classes_config_path pair when set.
+    vision_fusion_config_path: str | None = None
     vision_min_track_frames: int = 3
     worker_poll_interval_seconds: float = 1.0
     worker_heartbeat_every_n_frames: int = 5
@@ -108,6 +111,12 @@ class Settings(BaseSettings):
     def resolved_model_classes_config_path(self) -> Path:
         """Resolve model class mapping YAML path relative to the repository root."""
         return self._resolve_repo_path(self.model_classes_config_path)
+
+    @property
+    def resolved_fusion_config_path(self) -> Path | None:
+        if not self.vision_fusion_config_path:
+            return None
+        return self._resolve_repo_path(self.vision_fusion_config_path)
 
     @property
     def resolved_priority_config_path(self) -> Path:

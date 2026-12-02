@@ -1,0 +1,16 @@
+# E1_baseline_finetune_r2 best.pt (A6.4.4) — same 4 classes as the baseline, retrained on
+# clean D40 labels. Used as the pothole member of the interim fusion configuration.
+model_id: roadguard/rdd2022-yolov8s-e1-r2
+weights_sha256: 9d7ae68224f756357fdcf25c8b2df186b3e30de4535f73d8868985b3a6ba0e1b
+
+expected_classes:
+  - longitudinal_crack
+  - transverse_crack
+  - alligator_crack
+  - pothole
+
+mapping:
+  longitudinal_crack: {damage_type: CRACK, rdd_code: D00}
+  transverse_crack: {damage_type: CRACK, rdd_code: D10}
+  alligator_crack: {damage_type: CRACK, rdd_code: D20}
+  pothole: {damage_type: POTHOLE, rdd_code: D40}

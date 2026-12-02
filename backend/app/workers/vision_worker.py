@@ -671,6 +671,7 @@ def _build_worker_from_settings(
         classes_config_path=settings.resolved_model_classes_config_path,
         device=settings.vision_device,
         min_track_frames=settings.vision_min_track_frames,
+        fusion_config_path=settings.resolved_fusion_config_path,
     )
     priority_service = PriorityService.from_yaml(settings.resolved_priority_config_path)
     persistence_service = DetectionPersistenceService(storage, priority_service)
