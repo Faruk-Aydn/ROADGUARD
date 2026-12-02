@@ -1,56 +1,92 @@
 # RoadGuard
 
-Gerçek zamanlı bilgisayarlı görü, yol hasarı tespiti (çukur ve çatlak), haritalama ve bakım önceliklendirme platformu.
+Kamera, video veya görsel üzerinden yol hasarlarını (çukur ve çatlak) gerçek bir YOLO modeliyle tespit eden; olayları kanıt görselleriyle kaydeden, haritada gösteren ve açıklanabilir bakım önceliği üreten platform.
 
-> **Mevcut Durum:** Aşama A1 (Altyapı ve Proje İskeleti) tamamlandı. Veritabanı şeması, kimlik doğrulama, görüntü işleme hattı, model ağırlıkları ve uygulama ekranları sonraki aşamalarda eklenecektir.
+## Özellikler
 
-## Klasör Yapısı
+| Alan | Durum |
+|---|---|
+| Görsel ve video yükleyerek analiz (kuyruklu, iptal edilebilir) | Çalışıyor |
+| Bilgisayar kamerasından canlı analiz (MJPEG ile işlenmiş görüntü, ölçülen FPS ve gecikme, duraklat/devam/durdur) | Çalışıyor |
+| ByteTrack takibi ve tekrarlanan tespit filtresi (`event_key` + `ON CONFLICT DO NOTHING`) | Çalışıyor |
+| Kanıt görselleri (orijinal, işaretli, küçük resim) yetkili uç noktadan sunulur | Çalışıyor |
+| Hasar Tespitleri: filtre, arama, sıralama, sayfalama, CSV dışa aktarma | Çalışıyor |
+| Hasar Detayı: durum iş akışı (İncelenecek, Planlandı, Tamamlandı, Geçersiz), notlar, geçmiş | Çalışıyor |
+| Genel Bakış, Raporlama (Recharts) ve Hasar Haritası (Leaflet + OpenStreetMap) | Çalışıyor |
+| GPS: yüklemede elle girilen koordinat veya görsel EXIF GPS; olaylar oturum konumunu devralır | Çalışıyor |
+| Bakım önceliği: şiddet, büyüklük ve aynı bölgede tekrar tespit (`config/priority.yaml`) | Çalışıyor |
+| Model ve Sistem: ağırlık SHA256 doğrulaması, sınıf eşlemesi, worker durumu, son hatalar | Çalışıyor |
+| JWT (httpOnly cookie) oturumları, CSRF koruması, ADMIN/OPERATOR rol ayrımı | Çalışıyor |
 
-- `backend/` — FastAPI tabanlı REST & WebSocket API ve oturum yönetimi
-- `vision/` — FastAPI'den bağımsız görüntü işleme paketi (`roadguard_vision`)
-- `frontend/` — React + TypeScript + Vite + Tailwind CSS v4 arayüzü
-- `config/` — Merkezi yapılandırma dosyaları (`priority.yaml`)
-- `training/` — Veri seti inceleme ve model eğitim alanı
-- `docs/` — Mimari dokümanı (`architecture.md`) ve lisans envanteri (`licenses.md`)
-- `scripts/` — Windows PowerShell kurulum, geliştirme ve test betikleri
+## Mimari
 
-## Ön Gereksinimler
+```
+Tarayıcı (React)  ──HTTP──►  FastAPI (backend/)  ──SQL──►  PostgreSQL 16 (Docker)
+      ▲                         │      ▲                         ▲
+      │  MJPEG / canlı metrik   │      │ storage/live/s<id>/      │ iş kuyruğu (SKIP LOCKED)
+      └─────────────────────────┘      │                          │
+                                  Vision worker (backend/app/workers) ── roadguard_vision (vision/)
+                                  YOLO + ByteTrack, modeli bir kez yükler, CUDA veya CPU
+```
 
-- **Python** 3.11+
-- **Node.js** 22+ ve **npm** 10+
-- **Docker Desktop** (yalnızca PostgreSQL 16 ve test veritabanı konteynerleri için; backend ve görüntü işleme yerel kameraya erişebilmek için Windows üzerinde doğrudan çalıştırılır)
+- **API** yüklemeyi doğrular, oturumu kuyruğa alır, sonuçları ve kanıtları yetki kontrolüyle sunar.
+- **Worker** ayrı bir süreçtir. Kuyruktan iş alır, modeli bir kez yükler, işlenmiş kareleri `storage/live/` altına yazar ve sonuçları tek bir transaction içinde kaydeder.
+- **Kamera** worker'ın çalıştığı bilgisayara bağlı olmalıdır. Windows'ta kamera Docker konteynerine aktarılamadığı için API ve worker Docker dışında çalışır.
 
-## Hızlı Kurulum (Windows PowerShell)
+Ayrıntılar: [docs/architecture.md](docs/architecture.md), [docs/a5-integration-architecture.md](docs/a5-integration-architecture.md).
 
-1. Ortam dosyasını oluşturun:
-   ```powershell
-   Copy-Item .env.example .env
-   Copy-Item frontend\.env.example frontend\.env
-   ```
-   `.env` içindeki `POSTGRES_PASSWORD` ve `DATABASE_URL` parolalarını güncelleyin.
+## Kurulum (Windows PowerShell)
 
-2. PostgreSQL veritabanını başlatın (Docker Desktop kurulduktan sonra):
-   ```powershell
-   docker compose up -d db
-   ```
-   Test veritabanı (`roadguard_test`, port 5433, `tmpfs`) için:
-   ```powershell
-   docker compose --profile test up -d db-test
-   ```
+Gereksinimler: Python 3.11+, Node.js 22+, Docker Desktop. GPU kullanmak için NVIDIA sürücüsü ve CUDA destekli PyTorch gerekir.
 
-3. Python sanal ortamı ve Node bağımlılıklarını kurun:
-   ```powershell
-   .\scripts\setup.ps1
-   ```
+```powershell
+Copy-Item .env.example .env              # parolaları ve JWT_SECRET_KEY'i değiştirin
+Copy-Item frontend\.env.example frontend\.env
+docker compose up -d db                  # geliştirme veritabanı
+.\scripts\setup.ps1                      # .venv + backend + vision[inference] + npm
+cd backend
+..\.venv\Scripts\alembic.exe upgrade head  # şema
+..\.venv\Scripts\python.exe -m app.db.seed # .env'deki SEED_ADMIN_* ile yönetici oluşturur
+cd ..
+```
 
-## Çalıştırma ve Test
+Model ağırlığı `models/weights/rdd2022-yolov8s.pt` konumunda olmalıdır. Bu dosya Git'e eklenmez ([scripts/download_model.py](scripts/download_model.py)). Ağırlığın SHA256 değeri [vision/configs/model_classes.yaml](vision/configs/model_classes.yaml) ile doğrulanır. Ağırlık yoksa sistem tespit üretmez.
 
-- **Backend geliştirme sunucusu:** `.\scripts\dev-backend.ps1` (http://127.0.0.1:8000/api/v1/system/health)
-- **Frontend geliştirme sunucusu:** `.\scripts\dev-frontend.ps1` (http://localhost:5173)
-- **Tüm test ve lint kontrolleri:** `.\scripts\test-all.ps1`
+## Çalıştırma
 
-## Bilinen Sınırlamalar (A1)
+Üç ayrı terminalde:
 
-- Henüz eğitilmiş/indirilmiş YOLO ağırlığı bulunmamaktadır (A5 aşamasında entegre edilecektir); sistem model olmadan sahte tespit üretmez.
-- PostgreSQL tabloları ve Alembic migration'ları A3 aşamasında oluşturulacaktır. Veritabanı çalışmıyorken `/api/v1/system/health` uç noktası `status: "degraded"` ve `database.status: "unreachable"` döner.
-- Lisans bilgileri ve doğrulama durumu için [docs/licenses.md](docs/licenses.md) dosyasına bakın.
+```powershell
+.\scripts\dev-backend.ps1    # http://127.0.0.1:8000/api/docs
+.\scripts\dev-worker.ps1     # görüntü işleme worker'ı ($env:VISION_DEVICE="cpu" ile CPU'ya zorlanabilir)
+.\scripts\dev-frontend.ps1   # http://localhost:5173
+```
+
+## Test
+
+```powershell
+.\scripts\test-all.ps1
+```
+
+Bu betik test veritabanını (`db-test`, port 5433, tmpfs) başlatır. Ardından backend, vision ve eğitim/değerlendirme betiklerinin pytest testlerini, ruff, vitest, eslint ve production build adımlarını çalıştırır. Aynı kontroller GitHub Actions'ta da çalışır ([.github/workflows/ci.yml](.github/workflows/ci.yml)). Backend testleri SQLite değil, gerçek PostgreSQL kullanır.
+
+## Model
+
+| Ölçüt (RDD2022 validation, 4.641 görsel) | Değer |
+|---|---|
+| Baseline `rdd2022-yolov8s.pt`, mAP@50 | 0.480 |
+| Çatlak sınıfları AP@50 | 0.61–0.69 |
+| Çukur AP@50 | **0.002** (baseline'ın çukur sınıfı hatalı; bkz. A6.3) |
+
+Bu sorunu gidermek için ince ayar deneyleri yapılıyor (E1 tamamlandı, E2 sürüyor). Raporlar ve kararlar [docs/reports/a6-4/](docs/reports/a6-4/) altındadır. Tüm metrikler ölçülmüş değerlerdir; ölçülmemiş performans iddiası yoktur.
+
+## Bilinen Sınırlamalar
+
+- **Çukur tespiti:** Üretimdeki baseline ağırlık çukurları güvenilir biçimde tespit edemez. İnce ayarlı model doğrulanıp devreye alınana kadar çukur sonuçları gösterim amaçlıdır.
+- **Konum:** Kamera kendi başına GPS sağlamaz. Konum, yüklemede girilen koordinattan veya görselin EXIF verisinden gelir ve oturumdaki tüm tespitlere *yaklaşık araç konumu* olarak uygulanır. Kare bazlı GPX/NMEA eşlemesi henüz yoktur. Konumsuz kayıtlara koordinat uydurulmaz; bu kayıtlar haritada değil, ayrı listede görünür.
+- **Canlı kamera:** Aynı anda tek kamera oturumu çalışabilir. Kamera oturumunun tespitleri "Durdur ve Kaydet" ile oturum kapatıldığında veritabanına yazılır; o ana kadar canlı panelde görünür.
+- **Derinlik ve alan:** Tek RGB görüntüden gerçek derinlik veya alan ölçülemez. Büyüklük puanı, bounding box'ın kareye oranından türetilen göreli bir değerdir.
+- **Öncelik puanı** açıklanabilir bir karar destek skorudur; mühendislik değerlendirmesinin yerini tutmaz. Güven skoru önceliğe dahil edilmez.
+- PDF rapor, mobil uygulama ve gelişmiş kullanıcı yönetimi ekranı kapsam dışıdır.
+
+Lisanslar: [docs/licenses.md](docs/licenses.md).

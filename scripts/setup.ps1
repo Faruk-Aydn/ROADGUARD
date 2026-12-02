@@ -11,7 +11,7 @@ try {
     $PythonExe = Join-Path $RepoRoot ".venv\Scripts\python.exe"
     Write-Host "Installing backend and vision packages in editable mode..."
     & $PythonExe -m pip install --upgrade pip
-    & $PythonExe -m pip install -e "./backend[dev]" -e "./vision[dev]"
+    & $PythonExe -m pip install -e "./backend[dev]" -e "./vision[inference,dev]"
 
     Write-Host "Installing frontend npm dependencies..."
     Push-Location (Join-Path $RepoRoot "frontend")

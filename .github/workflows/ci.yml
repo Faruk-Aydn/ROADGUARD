@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    services:
+      db-test:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: roadguard_test
+          POSTGRES_USER: roadguard_test
+          POSTGRES_PASSWORD: roadguard_test
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U roadguard_test -d roadguard_test"
+          --health-interval 3s --health-timeout 3s --health-retries 15
+    env:
+      ENVIRONMENT: test
+      DATABASE_URL: postgresql+psycopg://roadguard:unused@127.0.0.1:5432/roadguard
+      TEST_DATABASE_URL: postgresql+psycopg://roadguard_test:roadguard_test@127.0.0.1:5433/roadguard_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install CPU-only PyTorch
+        run: pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+      - name: Install backend and vision packages
+        run: pip install -e "./backend[dev]" -e "./vision[inference,dev]"
+      - name: Ruff
+        run: ruff check backend vision scripts
+      - name: Pytest (backend + vision + scripts)
+        run: python -m pytest backend/tests vision/tests scripts -q
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run test -- --run
+      - run: npm run lint
+      - run: npm run build
