@@ -1,6 +1,7 @@
 """AnalysisSession ORM model tracking camera/video/demo runs and real metrics."""
 
 from datetime import datetime
+from typing import Any
 
 from sqlalchemy import (
     BigInteger,
@@ -17,6 +18,7 @@ from sqlalchemy import (
     func,
     text,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base, utc_now
@@ -51,7 +53,7 @@ class AnalysisSession(Base):
         CheckConstraint(
             "(latitude IS NULL AND longitude IS NULL AND location_source IS NULL) OR "
             "(latitude BETWEEN -90 AND 90 AND longitude BETWEEN -180 AND 180 "
-            "AND location_source IN ('MANUAL', 'EXIF'))",
+            "AND location_source IN ('MANUAL', 'EXIF', 'GPX'))",
             name="location_pair",
         ),
         Index(
@@ -107,5 +109,7 @@ class AnalysisSession(Base):
     latitude: Mapped[float | None] = mapped_column(Float, nullable=True)
     longitude: Mapped[float | None] = mapped_column(Float, nullable=True)
     location_source: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    # [[offset_seconds_from_video_start, lat, lon], ...] parsed from an uploaded GPX track.
+    gps_track: Mapped[list[Any] | None] = mapped_column(JSONB, nullable=True)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

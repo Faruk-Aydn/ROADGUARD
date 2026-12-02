@@ -6,17 +6,17 @@ Kamera, video veya görsel üzerinden yol hasarlarını (çukur ve çatlak) ger�
 
 | Alan | Durum |
 |---|---|
-| Görsel ve video yükleyerek analiz (kuyruklu, iptal edilebilir) | Çalışıyor |
+| Görsel ve video yükleyerek analiz (kuyruklu, iptal edilebilir), açıkça etiketli DEMO modu | Çalışıyor |
 | Bilgisayar kamerasından canlı analiz (MJPEG ile işlenmiş görüntü, ölçülen FPS ve gecikme, duraklat/devam/durdur) | Çalışıyor |
 | ByteTrack takibi ve tekrarlanan tespit filtresi (`event_key` + `ON CONFLICT DO NOTHING`) | Çalışıyor |
 | Kanıt görselleri (orijinal, işaretli, küçük resim) yetkili uç noktadan sunulur | Çalışıyor |
 | Hasar Tespitleri: filtre, arama, sıralama, sayfalama, CSV dışa aktarma | Çalışıyor |
 | Hasar Detayı: durum iş akışı (İncelenecek, Planlandı, Tamamlandı, Geçersiz), notlar, geçmiş | Çalışıyor |
 | Genel Bakış, Raporlama (Recharts) ve Hasar Haritası (Leaflet + OpenStreetMap) | Çalışıyor |
-| GPS: yüklemede elle girilen koordinat veya görsel EXIF GPS; olaylar oturum konumunu devralır | Çalışıyor |
+| GPS: video için GPX izi (tespit başına konum), elle koordinat veya görsel EXIF GPS | Çalışıyor |
 | Bakım önceliği: şiddet, büyüklük ve aynı bölgede tekrar tespit (`config/priority.yaml`) | Çalışıyor |
 | Model ve Sistem: ağırlık SHA256 doğrulaması, sınıf eşlemesi, worker durumu, son hatalar | Çalışıyor |
-| JWT (httpOnly cookie) oturumları, CSRF koruması, ADMIN/OPERATOR rol ayrımı | Çalışıyor |
+| JWT (httpOnly cookie) oturumları, CSRF koruması, giriş denemesi kilidi, ADMIN/OPERATOR rolleri ve kullanıcı yönetimi | Çalışıyor |
 
 ## Mimari
 
@@ -83,10 +83,11 @@ Bu sorunu gidermek için ince ayar deneyleri yapılıyor (E1 tamamlandı, E2 sü
 ## Bilinen Sınırlamalar
 
 - **Çukur tespiti:** Üretimdeki baseline ağırlık çukurları güvenilir biçimde tespit edemez. İnce ayarlı model doğrulanıp devreye alınana kadar çukur sonuçları gösterim amaçlıdır.
-- **Konum:** Kamera kendi başına GPS sağlamaz. Konum, yüklemede girilen koordinattan veya görselin EXIF verisinden gelir ve oturumdaki tüm tespitlere *yaklaşık araç konumu* olarak uygulanır. Kare bazlı GPX/NMEA eşlemesi henüz yoktur. Konumsuz kayıtlara koordinat uydurulmaz; bu kayıtlar haritada değil, ayrı listede görünür.
+- **Konum:** Kamera kendi başına GPS sağlamaz. Konum; videoyla birlikte yüklenen GPX izinden (her tespit için video zamanına göre enterpolasyon), elle girilen koordinattan veya görselin EXIF verisinden gelir ve *yaklaşık araç konumudur* (kamera açısı/mesafe düzeltmesi yapılmaz). İzin kapsamadığı anlara ve konumsuz kayıtlara koordinat uydurulmaz; bunlar haritada değil, ayrı listede görünür.
 - **Canlı kamera:** Aynı anda tek kamera oturumu çalışabilir. Tespitler yaklaşık 15 saniyede bir veritabanına kaydedilir; bu nedenle beklenmedik bir kapanmada en fazla son birkaç saniyelik olay kaybolur.
 - **Derinlik ve alan:** Tek RGB görüntüden gerçek derinlik veya alan ölçülemez. Büyüklük puanı, bounding box'ın kareye oranından türetilen göreli bir değerdir.
 - **Öncelik puanı** açıklanabilir bir karar destek skorudur; mühendislik değerlendirmesinin yerini tutmaz. Güven skoru önceliğe dahil edilmez.
-- PDF rapor, mobil uygulama ve gelişmiş kullanıcı yönetimi ekranı kapsam dışıdır.
+- İşlenen yüklemeler varsayılan olarak silinir (`DELETE_UPLOADS_AFTER_PROCESSING`); kanıt kareleri saklanır.
+- PDF rapor ve mobil uygulama kapsam dışıdır.
 
 Lisanslar: [docs/licenses.md](docs/licenses.md).

@@ -179,8 +179,16 @@ def create_analysis(
     confidence_threshold: Annotated[float, Form()] = 0.35,
     latitude: Annotated[float | None, Form(ge=-90.0, le=90.0)] = None,
     longitude: Annotated[float | None, Form(ge=-180.0, le=180.0)] = None,
+    gps_track: Annotated[UploadFile | None, File()] = None,
+    video_started_at: Annotated[datetime | None, Form()] = None,
 ) -> AnalysisCreateResponse:
     """Validate an uploaded image/video, store it securely, and enqueue analysis."""
+    gps_bytes: bytes | None = None
+    if gps_track is not None:
+        try:
+            gps_bytes = gps_track.file.read(5 * 1024 * 1024 + 1)
+        finally:
+            gps_track.file.close()
     try:
         session = analysis_service.create_analysis(
             db,
@@ -192,6 +200,8 @@ def create_analysis(
             content_type=file.content_type,
             latitude=latitude,
             longitude=longitude,
+            gps_track_bytes=gps_bytes,
+            video_started_at=video_started_at,
         )
     finally:
         file.file.close()

@@ -26,6 +26,7 @@ from app.models.enums import (
 )
 from app.models.evidence import Evidence
 from app.services.geo import count_nearby_detections
+from app.services.gps_track import location_at
 from app.services.priority_service import PriorityResult, PriorityService
 from app.services.storage_service import StorageService
 from app.services.vision_adapter import VisionExecutionResult
@@ -40,6 +41,12 @@ def _event_location(
     """Prefer per-frame GPS from the vision event; fall back to the session-level location."""
     if event.latitude is not None and event.longitude is not None:
         return event.latitude, event.longitude
+    if session.gps_track:
+        # Per-frame position from the GPX track; never fall back to a single session point.
+        if event.video_position_ms is None:
+            return None, None
+        located = location_at(session.gps_track, event.video_position_ms / 1000.0)
+        return located if located is not None else (None, None)
     return session.latitude, session.longitude
 
 @dataclass(frozen=True, slots=True)

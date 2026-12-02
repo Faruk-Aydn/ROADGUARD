@@ -167,6 +167,8 @@ export interface CreateAnalysisParams {
   confidenceThreshold?: number;
   latitude?: number;
   longitude?: number;
+  gpsTrack?: File | null;
+  videoStartedAt?: string;
 }
 
 export function createAnalysis({
@@ -175,6 +177,8 @@ export function createAnalysis({
   confidenceThreshold = 0.35,
   latitude,
   longitude,
+  gpsTrack,
+  videoStartedAt,
 }: CreateAnalysisParams): Promise<AnalysisCreateResponse> {
   const formData = new FormData();
   formData.append("file", file);
@@ -183,6 +187,10 @@ export function createAnalysis({
   if (latitude !== undefined && longitude !== undefined) {
     formData.append("latitude", String(latitude));
     formData.append("longitude", String(longitude));
+  }
+  if (gpsTrack) {
+    formData.append("gps_track", gpsTrack);
+    if (videoStartedAt) formData.append("video_started_at", new Date(videoStartedAt).toISOString());
   }
   return requestJson<AnalysisCreateResponse>("/analyses", {
     method: "POST",

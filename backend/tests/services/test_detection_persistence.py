@@ -2,6 +2,7 @@
 
 import logging
 from collections.abc import Generator
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -455,3 +456,39 @@ def test_session_location_fallback_and_recurrence_across_sessions(
         det3 = db.execute(select(Detection).where(Detection.event_key == "geo-third")).scalar_one()
         assert det3.latitude is None and det3.longitude is None
         assert "recurrence" in det3.priority_breakdown["missing_components"]
+
+
+def test_video_detections_take_position_from_gpx_track(
+    pg_factory: sessionmaker[Session],
+    tmp_storage: Path,
+) -> None:
+    storage = StorageService(tmp_storage)
+    persistence = DetectionPersistenceService(storage, PriorityService.from_yaml(PRIORITY_YAML))
+    evidence_root = tmp_storage / "evidence" / "gpx"
+
+    with pg_factory() as db:
+        session = _create_session(db, "VIDEO", "drive.mp4")
+        session.gps_track = [[0.0, 39.9200, 32.8540], [10.0, 39.9210, 32.8540]]
+        session.latitude, session.longitude, session.location_source = 39.92, 32.854, "GPX"
+        db.commit()
+
+        on_track = _make_recorded_event(
+            evidence_root, event_key="gpx-on", track_id=1, source_type=SourceType.VIDEO
+        )
+        on_track = RecordedEvent(
+            event=replace(on_track.event, video_position_ms=5000), evidence=on_track.evidence
+        )
+        off_track = _make_recorded_event(
+            evidence_root, event_key="gpx-off", track_id=2, source_type=SourceType.VIDEO
+        )
+        off_track = RecordedEvent(
+            event=replace(off_track.event, video_position_ms=60_000), evidence=off_track.evidence
+        )
+        persistence.persist_execution_result(
+            db, session, _exec_result(session, evidence_root, (on_track, off_track))
+        )
+
+        on_row = db.execute(select(Detection).where(Detection.event_key == "gpx-on")).scalar_one()
+        off_row = db.execute(select(Detection).where(Detection.event_key == "gpx-off")).scalar_one()
+        assert (on_row.latitude, on_row.longitude) == pytest.approx((39.9205, 32.854))
+        assert off_row.latitude is None and off_row.longitude is None

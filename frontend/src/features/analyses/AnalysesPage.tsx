@@ -107,6 +107,8 @@ export function AnalysesPage() {
 
   const [sourceType, setSourceType] = useState<"IMAGE" | "VIDEO">("IMAGE");
   const [isDemo, setIsDemo] = useState(false);
+  const [gpsTrack, setGpsTrack] = useState<File | null>(null);
+  const [videoStartedAt, setVideoStartedAt] = useState("");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [confidence, setConfidence] = useState<string>("0.35");
   const [latitude, setLatitude] = useState("");
@@ -212,6 +214,8 @@ export function AnalysesPage() {
       confidenceThreshold: parsedConf,
       latitude: lat,
       longitude: lon,
+      gpsTrack: sourceType === "VIDEO" ? gpsTrack : null,
+      videoStartedAt: videoStartedAt || undefined,
     });
   };
 
@@ -344,6 +348,41 @@ export function AnalysesPage() {
                 Boş bırakılırsa görsellerde EXIF GPS okunur; bulunamazsa kayıt konumsuz saklanır.
                 Videoda girilen konum tüm tespitlere yaklaşık konum olarak uygulanır.
               </p>
+              {sourceType === "VIDEO" && (
+                <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label htmlFor="gpx-input" className="mb-1 block text-xs font-medium text-[var(--rg-text-primary)]">
+                      GPS izi (.gpx, isteğe bağlı)
+                    </label>
+                    <input
+                      id="gpx-input"
+                      type="file"
+                      accept=".gpx,application/gpx+xml"
+                      onChange={(e) => setGpsTrack(e.target.files?.[0] ?? null)}
+                      className="block w-full text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="video-start-input" className="mb-1 block text-xs font-medium text-[var(--rg-text-primary)]">
+                      Video başlangıç zamanı (isteğe bağlı)
+                    </label>
+                    <input
+                      id="video-start-input"
+                      type="datetime-local"
+                      step="1"
+                      value={videoStartedAt}
+                      disabled={!gpsTrack}
+                      onChange={(e) => setVideoStartedAt(e.target.value)}
+                      className="h-9 w-full rounded-lg border border-[var(--rg-border)] bg-white px-2 text-xs disabled:opacity-50"
+                    />
+                  </div>
+                  <p className="text-xs text-[var(--rg-text-secondary)] sm:col-span-2">
+                    GPX verilirse her tespitin konumu video zamanına göre izden hesaplanır (elle girilen
+                    koordinatın yerine geçer). Başlangıç zamanı boşsa iz videoyla aynı anda başlamış kabul
+                    edilir. İzin kapsamadığı anlara konum atanmaz.
+                  </p>
+                </div>
+              )}
             </fieldset>
           </div>
 

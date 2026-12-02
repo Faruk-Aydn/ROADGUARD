@@ -12,6 +12,7 @@ from app.models.analysis_session import AnalysisSession
 from app.models.enums import SessionStatus, SourceType, UserRole
 from app.models.user import User
 from app.services.geo import extract_exif_gps, validate_coordinate_pair
+from app.services.gps_track import build_track, parse_gpx
 from app.services.job_queue import JobQueueService
 from app.services.storage_service import StorageService
 
@@ -78,6 +79,8 @@ class AnalysisService:
         content_type: str | None = None,
         latitude: float | None = None,
         longitude: float | None = None,
+        gps_track_bytes: bytes | None = None,
+        video_started_at: datetime | None = None,
     ) -> AnalysisSession:
         """Create an AnalysisSession, store validated media, and enqueue it atomically."""
         try:
@@ -106,6 +109,15 @@ class AnalysisService:
             )
 
         manual_location = validate_coordinate_pair(latitude, longitude)
+        track = None
+        if gps_track_bytes:
+            if kind == SourceType.IMAGE:
+                raise AppError(
+                    status_code=422,
+                    code="GPX_NOT_FOR_IMAGES",
+                    message="GPX izi yalnızca video analizleriyle kullanılabilir.",
+                )
+            track = build_track(parse_gpx(gps_track_bytes), video_started_at)
 
         active_count = db.execute(
             select(func.count(AnalysisSession.id)).where(
@@ -130,7 +142,12 @@ class AnalysisService:
             max_attempts=self._default_max_attempts,
             started_by=user.id,
         )
-        if manual_location is not None:
+        if track is not None:
+            first = next((p for p in track if p[0] >= 0), track[-1])
+            session.gps_track = [[round(t, 3), lat, lon] for t, lat, lon in track]
+            session.latitude, session.longitude = first[1], first[2]
+            session.location_source = "GPX"
+        elif manual_location is not None:
             session.latitude, session.longitude = manual_location
             session.location_source = "MANUAL"
         db.add(session)

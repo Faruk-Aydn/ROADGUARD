@@ -324,3 +324,54 @@ def test_demo_video_upload_is_processed_and_labeled_demo(
             db.execute(select(Detection).where(Detection.session_id == session.id)).scalars()
         )
     assert rows and all(d.source_type == "DEMO" for d in rows)
+
+
+def test_video_upload_with_gpx_track_via_api(
+    db_factory: sessionmaker[Session], tmp_path: Path
+) -> None:
+    from tests.workers.test_vision_worker import _avi_bytes
+
+    url = str(db_factory.kw["bind"].url.render_as_string(hide_password=False))
+    settings = Settings(
+        environment="test",
+        database_url=url,
+        test_database_url=url,
+        storage_root=str(tmp_path / "storage"),
+        min_free_disk_mb=0,
+    )
+    gpx = (
+        b'<?xml version="1.0"?><gpx version="1.1"><trk><trkseg>'
+        b'<trkpt lat="41.01" lon="28.97"><time>2026-12-02T10:00:00Z</time></trkpt>'
+        b'<trkpt lat="41.02" lon="28.98"><time>2026-12-02T10:00:20Z</time></trkpt>'
+        b"</trkseg></trk></gpx>"
+    )
+    with db_factory() as db:
+        _user(db)
+    with TestClient(create_app(settings)) as client:
+        login = client.post("/api/v1/auth/login", json={"email": EMAIL, "password": "LivePass123!"})
+        headers = {"X-CSRF-Token": login.cookies.get("roadguard_csrf") or ""}
+        avi = _avi_bytes(tmp_path / "drive.avi")
+        ok = client.post(
+            "/api/v1/analyses",
+            files={
+                "file": ("drive.avi", avi, "video/x-msvideo"),
+                "gps_track": ("drive.gpx", gpx, "application/gpx+xml"),
+            },
+            data={"source_type": "VIDEO"},
+            headers=headers,
+        )
+        assert ok.status_code == 202, ok.text
+        session = client.get(f"/api/v1/analyses/{ok.json()['session_id']}").json()
+        assert session["location_source"] == "GPX"
+        assert session["latitude"] == pytest.approx(41.01)
+
+        bad = client.post(
+            "/api/v1/analyses",
+            files={
+                "file": ("drive2.avi", avi, "video/x-msvideo"),
+                "gps_track": ("x.gpx", b"<kml/>", "application/xml"),
+            },
+            data={"source_type": "VIDEO"},
+            headers=headers,
+        )
+        assert bad.status_code == 422
