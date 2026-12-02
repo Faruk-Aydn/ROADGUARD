@@ -29,8 +29,8 @@ jobs:
       DATABASE_URL: postgresql+psycopg://roadguard:unused@127.0.0.1:5432/roadguard
       TEST_DATABASE_URL: postgresql+psycopg://roadguard_test:roadguard_test@127.0.0.1:5433/roadguard_test
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
           cache: pip
@@ -49,8 +49,8 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: "22"
           cache: npm
