@@ -11,6 +11,7 @@ import { AnalysisDetailPage } from "../features/analyses/AnalysisDetailPage";
 import { DetectionDetailPage } from "../features/analyses/DetectionDetailPage";
 import { DetectionsPage } from "../features/detections/DetectionsPage";
 import { ModulePage } from "../features/placeholders/ModulePage";
+import { SystemPage } from "../features/system/SystemPage";
 
 // Chart- and map-heavy pages are split into separate chunks.
 const DashboardPage = lazy(() =>
@@ -55,7 +56,7 @@ export function AppRoutes() {
         <Route path="/live-analysis/:sessionId" element={<AnalysisDetailPage />} />
         <Route path="/maintenance" element={<Navigate to="/detections?status=PLANNED" replace />} />
         <Route path="/reports" element={<Lazy><ReportsPage /></Lazy>} />
-        <Route path="/system" element={<ModulePage moduleKey="system" />} />
+        <Route path="/system" element={<SystemPage />} />
         <Route
           path="/users"
           element={

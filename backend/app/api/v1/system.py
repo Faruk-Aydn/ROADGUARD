@@ -1,20 +1,27 @@
 """System health and status endpoints including real PostgreSQL and VisionWorker probes."""
 
+import hashlib
 from collections.abc import Callable
 from datetime import UTC, datetime
-from typing import Annotated, Literal
+from pathlib import Path
+from typing import Annotated, Any, Literal
 
+import yaml
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.api.deps import get_current_user, get_db
+from app.api.v1.analyses import sanitize_error_message
 from app.core.config import Settings, get_settings
 from app.db.session import check_database_health, create_db_engine, create_session_factory
 from app.models.analysis_session import AnalysisSession
 from app.models.app_setting import AppSetting
 from app.models.enums import SessionStatus
+from app.models.system_error import SystemErrorLog
+from app.models.user import User
 
 router = APIRouter()
 
@@ -147,4 +154,141 @@ def get_system_health(
         ),
         worker=worker_health,
         timestamp_utc=datetime.now(UTC).isoformat(),
+    )
+
+
+# ---------------------------------------------------------------------------
+# Model and runtime information (A8 Model ve Sistem)
+# ---------------------------------------------------------------------------
+
+
+class ModelClassInfo(BaseModel):
+    raw_class_name: str
+    damage_type: str
+    rdd_code: str | None = None
+
+
+class RecentErrorInfo(BaseModel):
+    id: int
+    component: str
+    level: str
+    message: str
+    created_at: datetime
+
+
+class ModelInfoResponse(BaseModel):
+    model_id: str | None
+    weights_file: str
+    weights_present: bool
+    weights_sha256: str | None
+    expected_sha256: str | None
+    sha256_verified: bool
+    weights_size_bytes: int | None
+    classes: list[ModelClassInfo]
+    default_confidence_threshold: float
+    device_preference: str
+    worker_device: str | None
+    worker_state: str | None
+    measured_sessions: int
+    avg_fps: float | None
+    avg_latency_ms: float | None
+    recent_errors: list[RecentErrorInfo]
+
+
+_SHA_CACHE: dict[tuple[str, int, int], str] = {}
+
+
+def _file_sha256(path: Path) -> str:
+    stat = path.stat()
+    key = (str(path), stat.st_size, stat.st_mtime_ns)
+    if key not in _SHA_CACHE:
+        digest = hashlib.sha256()
+        with path.open("rb") as fh:
+            for chunk in iter(lambda: fh.read(1024 * 1024), b""):
+                digest.update(chunk)
+        _SHA_CACHE[key] = digest.hexdigest()
+    return _SHA_CACHE[key]
+
+
+def _load_class_config(path: Path) -> dict[str, Any]:
+    try:
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except (OSError, yaml.YAMLError):
+        return {}
+
+
+@router.get("/model", response_model=ModelInfoResponse)
+def get_model_info(
+    request: Request,
+    _user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+) -> ModelInfoResponse:
+    """Report the configured model, verified checkpoint hash, class mapping, and measured perf."""
+    settings = _resolve_settings(request)
+    weights_path = settings.resolved_model_weights_path
+    class_cfg = _load_class_config(settings.resolved_model_classes_config_path)
+    mapping = class_cfg.get("mapping") or {}
+    classes = [
+        ModelClassInfo(
+            raw_class_name=str(name),
+            damage_type=str((mapping.get(name) or {}).get("damage_type", "")),
+            rdd_code=(mapping.get(name) or {}).get("rdd_code"),
+        )
+        for name in class_cfg.get("expected_classes") or []
+    ]
+
+    present = weights_path.is_file()
+    sha = _file_sha256(weights_path) if present else None
+    expected = class_cfg.get("weights_sha256")
+
+    perf = db.execute(
+        select(
+            func.count(AnalysisSession.id),
+            func.avg(AnalysisSession.avg_fps),
+            func.avg(AnalysisSession.avg_latency_ms),
+        ).where(
+            AnalysisSession.status == SessionStatus.COMPLETED.value,
+            AnalysisSession.source_type == "VIDEO",
+            AnalysisSession.avg_fps.is_not(None),
+        )
+    ).one()
+
+    heartbeat = db.get(AppSetting, "vision_worker_heartbeat")
+    hb_value: dict[str, Any] = {}
+    if heartbeat is not None and isinstance(heartbeat.value, dict):
+        hb_value = heartbeat.value
+
+    errors = (
+        db.execute(select(SystemErrorLog).order_by(SystemErrorLog.created_at.desc()).limit(10))
+        .scalars()
+        .all()
+    )
+
+    return ModelInfoResponse(
+        model_id=class_cfg.get("model_id"),
+        weights_file=weights_path.name,
+        weights_present=present,
+        weights_sha256=sha,
+        expected_sha256=expected,
+        sha256_verified=bool(sha and expected and sha == expected),
+        weights_size_bytes=weights_path.stat().st_size if present else None,
+        classes=classes,
+        default_confidence_threshold=0.35,
+        device_preference=settings.vision_device,
+        worker_device=hb_value.get("device"),
+        worker_state=hb_value.get("state"),
+        measured_sessions=int(perf[0] or 0),
+        avg_fps=round(float(perf[1]), 2) if perf[1] is not None else None,
+        avg_latency_ms=round(float(perf[2]), 2) if perf[2] is not None else None,
+        recent_errors=[
+            RecentErrorInfo(
+                id=e.id,
+                component=e.component,
+                level=e.level,
+                message=sanitize_error_message(e.message) or "",
+                created_at=e.created_at,
+            )
+            for e in errors
+        ],
     )

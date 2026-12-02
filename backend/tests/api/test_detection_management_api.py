@@ -303,3 +303,42 @@ def test_dashboard_summary_trends_and_map(api: TestClient, world: dict[str, int]
     assert incidents["total_without_gps"] == 2
     assert incidents["items"][0]["latitude"] == pytest.approx(39.92)
     assert incidents["truncated"] is False
+
+
+def test_system_model_reports_verified_weights_and_classes(
+    pg_test_url: str, tmp_storage: Path, tmp_path: Path, world: dict[str, int]
+) -> None:
+    import hashlib
+
+    weights = tmp_path / "candidate.pt"
+    weights.write_bytes(b"fake-weights")
+    digest = hashlib.sha256(b"fake-weights").hexdigest()
+    classes_yaml = tmp_path / "classes.yaml"
+    classes_yaml.write_text(
+        "model_id: test/model\n"
+        f"weights_sha256: {digest}\n"
+        "expected_classes: [pothole, longitudinal_crack]\n"
+        "mapping:\n"
+        "  pothole: {damage_type: POTHOLE, rdd_code: D40}\n"
+        "  longitudinal_crack: {damage_type: CRACK, rdd_code: D00}\n",
+        encoding="utf-8",
+    )
+    settings = Settings(
+        environment="test",
+        database_url=pg_test_url,
+        test_database_url=pg_test_url,
+        storage_root=str(tmp_storage),
+        model_weights_path=str(weights),
+        model_classes_config_path=str(classes_yaml),
+    )
+    with TestClient(create_app(settings)) as client:
+        assert client.get("/api/v1/system/model").status_code == 401
+        _login(client, "op1", "OpOnePass123!")
+        body = client.get("/api/v1/system/model").json()
+
+    assert body["weights_file"] == "candidate.pt"
+    assert body["weights_present"] is True
+    assert body["sha256_verified"] is True
+    assert [c["raw_class_name"] for c in body["classes"]] == ["pothole", "longitudinal_crack"]
+    assert body["classes"][0]["damage_type"] == "POTHOLE"
+    assert str(tmp_path) not in str(body)

@@ -293,3 +293,26 @@ export function getDashboardTrends(
 export function getMapIncidents(filters: DetectionFilterParams = {}): Promise<MapIncidentsResponse> {
   return requestJson<MapIncidentsResponse>(`/map/incidents${buildQueryString(filters)}`);
 }
+
+export interface ModelInfoResponse {
+  model_id: string | null;
+  weights_file: string;
+  weights_present: boolean;
+  weights_sha256: string | null;
+  expected_sha256: string | null;
+  sha256_verified: boolean;
+  weights_size_bytes: number | null;
+  classes: { raw_class_name: string; damage_type: string; rdd_code: string | null }[];
+  default_confidence_threshold: number;
+  device_preference: string;
+  worker_device: string | null;
+  worker_state: string | null;
+  measured_sessions: number;
+  avg_fps: number | null;
+  avg_latency_ms: number | null;
+  recent_errors: { id: number; component: string; level: string; message: string; created_at: string }[];
+}
+
+export function getModelInfo(): Promise<ModelInfoResponse> {
+  return requestJson<ModelInfoResponse>("/system/model");
+}
