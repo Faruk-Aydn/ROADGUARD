@@ -271,6 +271,7 @@ def test_pipeline_propagates_missing_model_and_hash_mismatch(tmp_path: Path) -> 
         VisionPipeline(hash_mismatch_detector).run(ImageSource(img_path))
 
 
+@pytest.mark.hardware
 def test_pipeline_real_yolo_image_and_video_end_to_end(tmp_path: Path) -> None:
     assert REAL_WEIGHTS_PATH.is_file(), f"Missing model weights: {REAL_WEIGHTS_PATH}"
     assert SHOWCASE_IMAGE_PATH.is_file(), f"Missing showcase image: {SHOWCASE_IMAGE_PATH}"

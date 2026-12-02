@@ -41,7 +41,7 @@ jobs:
       - name: Ruff
         run: ruff check backend vision scripts
       - name: Pytest (backend + vision + scripts)
-        run: python -m pytest backend/tests vision/tests scripts -q
+        run: python -m pytest backend/tests vision/tests scripts -q -m "not hardware"
 
   frontend:
     runs-on: ubuntu-latest

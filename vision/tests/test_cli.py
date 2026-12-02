@@ -69,6 +69,7 @@ def test_cli_invalid_args_and_missing_model_exit_cleanly(
     assert "Traceback" not in err_missing_model
 
 
+@pytest.mark.hardware
 def test_cli_real_image_end_to_end_saves_evidence(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
@@ -105,6 +106,7 @@ def test_cli_real_image_end_to_end_saves_evidence(
     assert len(saved_jpegs) >= 3  # At least 1 event * (original, annotated, thumbnail)
 
 
+@pytest.mark.hardware
 def test_cli_real_video_end_to_end_respects_max_frames_and_deduplicates(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],

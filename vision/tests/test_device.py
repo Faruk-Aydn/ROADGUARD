@@ -39,6 +39,7 @@ def test_pytorch_cpu_execution() -> None:
     assert result == [[4.0, 4.0], [10.0, 8.0]]
 
 
+@pytest.mark.hardware
 def test_pytorch_real_cuda_gpu_execution() -> None:
     assert torch.cuda.is_available(), "RTX 3050 CUDA GPU must be available in PyTorch."
     device = torch.device(resolve_device("cuda"))

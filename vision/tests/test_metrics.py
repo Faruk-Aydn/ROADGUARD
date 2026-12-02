@@ -52,6 +52,7 @@ def test_metrics_multi_frame_percentiles_and_reset() -> None:
     assert tracker.summary().frames_processed == 0
 
 
+@pytest.mark.hardware
 def test_metrics_with_cuda_synchronization_on_rtx_3050() -> None:
     assert torch.cuda.is_available()
     tracker = MetricsTracker(device="cuda:0")

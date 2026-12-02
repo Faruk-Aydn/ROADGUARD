@@ -76,6 +76,7 @@ def _create_yolo_dataset(root: Path, *, include_leak: bool = False) -> Path:
     return yaml_path
 
 
+@pytest.mark.hardware
 def test_inspect_real_model_and_missing_weights(tmp_path: Path) -> None:
     assert DEFAULT_WEIGHTS_PATH.is_file()
     report = inspect_model(DEFAULT_WEIGHTS_PATH, DEFAULT_CLASSES_CONFIG)
@@ -223,6 +224,7 @@ def test_extract_confusion_counts_and_confidence_sweep(tmp_path: Path) -> None:
         )
 
 
+@pytest.mark.hardware
 def test_report_generation_and_cli_without_dataset_produces_no_fake_metrics(
     tmp_path: Path,
 ) -> None:

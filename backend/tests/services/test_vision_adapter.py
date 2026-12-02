@@ -270,6 +270,7 @@ def test_adapter_handles_resolved_cuda0_device_across_all_preferences(tmp_path: 
         adapter.close()
 
 
+@pytest.mark.hardware
 def test_adapter_real_yolo_runs_image_on_rtx3050_cuda_and_cpu(tmp_path: Path) -> None:
     import torch
 
