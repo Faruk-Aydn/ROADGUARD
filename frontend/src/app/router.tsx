@@ -12,6 +12,7 @@ import { DetectionDetailPage } from "../features/analyses/DetectionDetailPage";
 import { DetectionsPage } from "../features/detections/DetectionsPage";
 import { ModulePage } from "../features/placeholders/ModulePage";
 import { SystemPage } from "../features/system/SystemPage";
+import { SettingsPage } from "../features/settings/SettingsPage";
 
 // Chart- and map-heavy pages are split into separate chunks.
 const DashboardPage = lazy(() =>
@@ -69,7 +70,7 @@ export function AppRoutes() {
           path="/settings"
           element={
             <ProtectedRoute allowedRoles={["ADMIN"]}>
-              <ModulePage moduleKey="settings" />
+              <SettingsPage />
             </ProtectedRoute>
           }
         />
