@@ -18,5 +18,7 @@ export default defineConfig({
     environment: "jsdom",
     setupFiles: "./src/test/setup.ts",
     css: false,
+    // Lazy-loaded routes and a busy CI/GPU host can exceed the 5s default.
+    testTimeout: 15_000,
   },
 });

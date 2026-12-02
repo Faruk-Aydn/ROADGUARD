@@ -409,3 +409,49 @@ def test_evidence_validation_and_safe_cleanup_on_transaction_failure(
         assert not orphan_file.exists()
         assert protected_ann.is_file()
         assert len(db.execute(select(Detection)).scalars().all()) == 1
+
+
+def test_session_location_fallback_and_recurrence_across_sessions(
+    pg_factory: sessionmaker[Session],
+    tmp_storage: Path,
+) -> None:
+    storage = StorageService(tmp_storage)
+    persistence = DetectionPersistenceService(storage, PriorityService.from_yaml(PRIORITY_YAML))
+    evidence_root = tmp_storage / "evidence" / "geo"
+
+    with pg_factory() as db:
+        first = _create_session(db, "IMAGE", "first.jpg")
+        first.latitude, first.longitude, first.location_source = 39.92077, 32.85411, "MANUAL"
+        db.commit()
+        ev1 = _make_recorded_event(
+            evidence_root, event_key="geo-first", track_id=None, source_type=SourceType.IMAGE
+        )
+        persistence.persist_execution_result(db, first, _exec_result(first, evidence_root, (ev1,)))
+
+        det1 = db.execute(select(Detection).where(Detection.event_key == "geo-first")).scalar_one()
+        assert (det1.latitude, det1.longitude) == pytest.approx((39.92077, 32.85411))
+        assert det1.priority_breakdown["components"]["recurrence"]["value"] == 0.0
+
+        # ~5 m away in a different session -> counts as a recurrence.
+        second = _create_session(db, "IMAGE", "second.jpg")
+        second.latitude, second.longitude, second.location_source = 39.92081, 32.85413, "EXIF"
+        db.commit()
+        ev2 = _make_recorded_event(
+            evidence_root, event_key="geo-second", track_id=None, source_type=SourceType.IMAGE
+        )
+        persistence.persist_execution_result(
+            db, second, _exec_result(second, evidence_root, (ev2,))
+        )
+        det2 = db.execute(select(Detection).where(Detection.event_key == "geo-second")).scalar_one()
+        assert det2.priority_breakdown["components"]["recurrence"]["value"] == pytest.approx(0.2)
+        assert "recurrence" not in det2.priority_breakdown["missing_components"]
+
+        # No location at all -> recurrence stays a missing component, coordinates stay NULL.
+        third = _create_session(db, "IMAGE", "third.jpg")
+        ev3 = _make_recorded_event(
+            evidence_root, event_key="geo-third", track_id=None, source_type=SourceType.IMAGE
+        )
+        persistence.persist_execution_result(db, third, _exec_result(third, evidence_root, (ev3,)))
+        det3 = db.execute(select(Detection).where(Detection.event_key == "geo-third")).scalar_one()
+        assert det3.latitude is None and det3.longitude is None
+        assert "recurrence" in det3.priority_breakdown["missing_components"]

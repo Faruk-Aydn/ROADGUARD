@@ -11,6 +11,7 @@ from app.core.errors import AppError
 from app.models.analysis_session import AnalysisSession
 from app.models.enums import SessionStatus, SourceType, UserRole
 from app.models.user import User
+from app.services.geo import extract_exif_gps, validate_coordinate_pair
 from app.services.job_queue import JobQueueService
 from app.services.storage_service import StorageService
 
@@ -75,6 +76,8 @@ class AnalysisService:
         confidence_threshold: float = 0.35,
         model_version_id: int | None = None,
         content_type: str | None = None,
+        latitude: float | None = None,
+        longitude: float | None = None,
     ) -> AnalysisSession:
         """Create an AnalysisSession, store validated media, and enqueue it atomically."""
         try:
@@ -100,6 +103,8 @@ class AnalysisService:
                 message="Güven eşiği 0.0 ile 1.0 arasında olmalıdır.",
             )
 
+        manual_location = validate_coordinate_pair(latitude, longitude)
+
         active_count = db.execute(
             select(func.count(AnalysisSession.id)).where(
                 AnalysisSession.started_by == user.id,
@@ -123,6 +128,9 @@ class AnalysisService:
             max_attempts=self._default_max_attempts,
             started_by=user.id,
         )
+        if manual_location is not None:
+            session.latitude, session.longitude = manual_location
+            session.location_source = "MANUAL"
         db.add(session)
         db.flush()
 
@@ -139,6 +147,13 @@ class AnalysisService:
             session.source_name = stored.safe_display_name
             session.input_file_path = stored.relative_path
             session.input_sha256 = stored.sha256
+            if manual_location is None and kind == SourceType.IMAGE:
+                exif_location = extract_exif_gps(
+                    self._storage.resolve_relative_path(stored.relative_path)
+                )
+                if exif_location is not None:
+                    session.latitude, session.longitude = exif_location
+                    session.location_source = "EXIF"
             self._queue.enqueue(db, session, commit=False)
             db.commit()
             db.refresh(session)

@@ -37,6 +37,8 @@ export function AnalysesPage() {
   const [sourceType, setSourceType] = useState<"IMAGE" | "VIDEO">("IMAGE");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [confidence, setConfidence] = useState<string>("0.35");
+  const [latitude, setLatitude] = useState("");
+  const [longitude, setLongitude] = useState("");
   const [uploadValidationError, setUploadValidationError] = useState<string | null>(null);
 
   const [statusFilter, setStatusFilter] = useState<AnalysisStatusValue | "">("");
@@ -116,10 +118,28 @@ export function AnalysesPage() {
       return;
     }
 
+    const hasLat = latitude.trim() !== "";
+    const hasLon = longitude.trim() !== "";
+    if (hasLat !== hasLon) {
+      setUploadValidationError("Konum için enlem ve boylam birlikte girilmelidir.");
+      return;
+    }
+    const lat = hasLat ? Number(latitude) : undefined;
+    const lon = hasLon ? Number(longitude) : undefined;
+    if (
+      lat !== undefined &&
+      (!Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lon) || lon! < -180 || lon! > 180)
+    ) {
+      setUploadValidationError("Enlem [-90, 90], boylam [-180, 180] aralığında olmalıdır.");
+      return;
+    }
+
     uploadMutation.mutate({
       file: selectedFile,
       sourceType,
       confidenceThreshold: parsedConf,
+      latitude: lat,
+      longitude: lon,
     });
   };
 
@@ -200,6 +220,44 @@ export function AnalysesPage() {
                 Varsayılan eşik 0.35. Düşük eşik daha fazla aday tespit döndürür.
               </p>
             </div>
+
+            <fieldset className="md:col-span-2">
+              <legend className="mb-2 block text-xs font-medium text-[var(--rg-text-primary)]">
+                Çekim konumu (isteğe bağlı)
+              </legend>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="lat-input" className="sr-only">Enlem</label>
+                  <input
+                    id="lat-input"
+                    type="number"
+                    step="any"
+                    inputMode="decimal"
+                    placeholder="Enlem (ör. 39.92077)"
+                    value={latitude}
+                    onChange={(e) => setLatitude(e.target.value)}
+                    className="h-10 w-full rounded-lg border border-[var(--rg-border)] bg-white px-3 text-sm outline-none focus:border-[var(--rg-blue)]"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="lon-input" className="sr-only">Boylam</label>
+                  <input
+                    id="lon-input"
+                    type="number"
+                    step="any"
+                    inputMode="decimal"
+                    placeholder="Boylam (ör. 32.85411)"
+                    value={longitude}
+                    onChange={(e) => setLongitude(e.target.value)}
+                    className="h-10 w-full rounded-lg border border-[var(--rg-border)] bg-white px-3 text-sm outline-none focus:border-[var(--rg-blue)]"
+                  />
+                </div>
+              </div>
+              <p className="mt-1.5 text-xs text-[var(--rg-text-secondary)]">
+                Boş bırakılırsa görsellerde EXIF GPS okunur; bulunamazsa kayıt konumsuz saklanır.
+                Videoda girilen konum tüm tespitlere yaklaşık konum olarak uygulanır.
+              </p>
+            </fieldset>
           </div>
 
           <div>

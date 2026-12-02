@@ -47,6 +47,12 @@ class AnalysisSession(Base):
         ),
         CheckConstraint("attempt_count >= 0", name="attempt_count_non_negative"),
         CheckConstraint("max_attempts >= 1", name="max_attempts_positive"),
+        CheckConstraint(
+            "(latitude IS NULL AND longitude IS NULL AND location_source IS NULL) OR "
+            "(latitude BETWEEN -90 AND 90 AND longitude BETWEEN -180 AND 180 "
+            "AND location_source IN ('MANUAL', 'EXIF'))",
+            name="location_pair",
+        ),
         Index(
             "ix_analysis_sessions_queue_claim",
             "created_at",
@@ -94,5 +100,8 @@ class AnalysisSession(Base):
         default=utc_now,
         server_default=func.now(),
     )
+    latitude: Mapped[float | None] = mapped_column(Float, nullable=True)
+    longitude: Mapped[float | None] = mapped_column(Float, nullable=True)
+    location_source: Mapped[str | None] = mapped_column(String(16), nullable=True)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

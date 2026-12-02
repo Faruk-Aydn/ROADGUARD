@@ -25,12 +25,22 @@ from app.models.enums import (
     StatusHistoryEntryType,
 )
 from app.models.evidence import Evidence
+from app.services.geo import count_nearby_detections
 from app.services.priority_service import PriorityResult, PriorityService
 from app.services.storage_service import StorageService
 from app.services.vision_adapter import VisionExecutionResult
 
 logger = logging.getLogger(__name__)
 
+
+
+def _event_location(
+    event: DamageEvent, session: AnalysisSession
+) -> tuple[float | None, float | None]:
+    """Prefer per-frame GPS from the vision event; fall back to the session-level location."""
+    if event.latitude is not None and event.longitude is not None:
+        return event.latitude, event.longitude
+    return session.latitude, session.longitude
 
 @dataclass(frozen=True, slots=True)
 class PersistenceResult:
@@ -176,8 +186,8 @@ class DetectionPersistenceService:
             "frame_width": int(event.frame_width),
             "frame_height": int(event.frame_height),
             "video_position_ms": event.video_position_ms,
-            "latitude": event.latitude,
-            "longitude": event.longitude,
+            "latitude": _event_location(event, session)[0],
+            "longitude": _event_location(event, session)[1],
             "detected_at": event.detected_at_utc,
             "source_type": mapped_source,
             "source_name": event.source_name[:255],
@@ -262,7 +272,21 @@ class DetectionPersistenceService:
                         recorded,
                         evidence_root,
                     )
+                    latitude, longitude = _event_location(event, session)
+                    recurrence_count = None
+                    if latitude is not None and longitude is not None:
+                        rec_cfg = self._priority.config.recurrence
+                        recurrence_count = count_nearby_detections(
+                            db,
+                            latitude=latitude,
+                            longitude=longitude,
+                            radius_m=float(rec_cfg.radius_m),
+                            window_days=int(rec_cfg.window_days),
+                            reference_time=event.detected_at_utc,
+                            exclude_session_id=session.id,
+                        )
                     priority = self._priority.calculate(
+                        recurrence_count=recurrence_count,
                         raw_class_name=event.raw_class_name,
                         damage_type=event.damage_type.value,
                         confidence=event.confidence,

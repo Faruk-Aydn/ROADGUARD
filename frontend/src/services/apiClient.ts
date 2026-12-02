@@ -165,17 +165,25 @@ export interface CreateAnalysisParams {
   file: File;
   sourceType: "IMAGE" | "VIDEO";
   confidenceThreshold?: number;
+  latitude?: number;
+  longitude?: number;
 }
 
 export function createAnalysis({
   file,
   sourceType,
   confidenceThreshold = 0.35,
+  latitude,
+  longitude,
 }: CreateAnalysisParams): Promise<AnalysisCreateResponse> {
   const formData = new FormData();
   formData.append("file", file);
   formData.append("source_type", sourceType);
   formData.append("confidence_threshold", String(confidenceThreshold));
+  if (latitude !== undefined && longitude !== undefined) {
+    formData.append("latitude", String(latitude));
+    formData.append("longitude", String(longitude));
+  }
   return requestJson<AnalysisCreateResponse>("/analyses", {
     method: "POST",
     body: formData,

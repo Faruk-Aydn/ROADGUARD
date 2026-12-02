@@ -34,6 +34,9 @@ class AnalysisSessionResponse(BaseModel):
     created_at: datetime
     started_at: datetime | None
     ended_at: datetime | None
+    latitude: float | None = None
+    longitude: float | None = None
+    location_source: str | None = None
 
 
 class AnalysisListResponse(BaseModel):

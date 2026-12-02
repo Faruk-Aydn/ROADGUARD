@@ -80,6 +80,9 @@ def serialize_session(session: AnalysisSession, *, detection_count: int) -> Anal
         created_at=session.created_at,
         started_at=session.started_at,
         ended_at=session.ended_at,
+        latitude=session.latitude,
+        longitude=session.longitude,
+        location_source=session.location_source,
     )
 
 
@@ -167,6 +170,8 @@ def create_analysis(
     file: Annotated[UploadFile, File(...)],
     source_type: Annotated[Literal["IMAGE", "VIDEO"], Form(...)],
     confidence_threshold: Annotated[float, Form()] = 0.35,
+    latitude: Annotated[float | None, Form(ge=-90.0, le=90.0)] = None,
+    longitude: Annotated[float | None, Form(ge=-180.0, le=180.0)] = None,
 ) -> AnalysisCreateResponse:
     """Validate an uploaded image/video, store it securely, and enqueue analysis."""
     try:
@@ -178,6 +183,8 @@ def create_analysis(
             source_type=SourceType(source_type),
             confidence_threshold=confidence_threshold,
             content_type=file.content_type,
+            latitude=latitude,
+            longitude=longitude,
         )
     finally:
         file.file.close()
