@@ -14,9 +14,9 @@ import { Link } from "react-router-dom";
 
 import {
   DistributionBars,
-  StatCard,
   TrendChart,
 } from "../../components/data/Charts";
+import { StatCard } from "../../components/data/StatCard";
 import { toDistribution } from "../../lib/chartData";
 import { EmptyState } from "../../components/feedback/EmptyState";
 import { ErrorState } from "../../components/feedback/ErrorState";

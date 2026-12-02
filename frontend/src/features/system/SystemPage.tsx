@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, CheckCircle2, Cpu, Gauge, RefreshCw, ShieldAlert, Timer } from "lucide-react";
 import type { ReactNode } from "react";
 
-import { StatCard } from "../../components/data/Charts";
+import { StatCard } from "../../components/data/StatCard";
 import { EmptyState } from "../../components/feedback/EmptyState";
 import { ErrorState } from "../../components/feedback/ErrorState";
 import { LoadingState } from "../../components/feedback/LoadingState";

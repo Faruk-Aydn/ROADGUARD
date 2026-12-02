@@ -316,3 +316,65 @@ export interface ModelInfoResponse {
 export function getModelInfo(): Promise<ModelInfoResponse> {
   return requestJson<ModelInfoResponse>("/system/model");
 }
+
+// ---------------------------------------------------------------------------
+// Live camera / stream (A9)
+// ---------------------------------------------------------------------------
+
+export interface LiveRecentEvent {
+  event_key: string;
+  damage_type: string;
+  raw_class_name: string;
+  confidence: number;
+  detected_at_utc: string;
+}
+
+export interface LiveStatusResponse {
+  session: AnalysisSessionItem;
+  streaming: boolean;
+  frame_index: number | null;
+  fps: number | null;
+  inference_ms: number | null;
+  total_ms: number | null;
+  detections_in_frame: number;
+  events_total: number;
+  events_by_class: Record<string, number>;
+  recent_events: LiveRecentEvent[];
+  paused: boolean;
+  updated_at_utc: string | null;
+}
+
+export interface StartLiveParams {
+  cameraIndex: number;
+  confidenceThreshold: number;
+  latitude?: number;
+  longitude?: number;
+}
+
+export function startLiveSession(params: StartLiveParams): Promise<AnalysisSessionItem> {
+  return requestJson<AnalysisSessionItem>("/analyses/live", {
+    method: "POST",
+    body: JSON.stringify({
+      camera_index: params.cameraIndex,
+      confidence_threshold: params.confidenceThreshold,
+      latitude: params.latitude ?? null,
+      longitude: params.longitude ?? null,
+    }),
+  });
+}
+
+export function pauseAnalysis(sessionId: number | string): Promise<AnalysisSessionItem> {
+  return requestJson<AnalysisSessionItem>(`/analyses/${sessionId}/pause`, { method: "POST" });
+}
+
+export function resumeAnalysis(sessionId: number | string): Promise<AnalysisSessionItem> {
+  return requestJson<AnalysisSessionItem>(`/analyses/${sessionId}/resume`, { method: "POST" });
+}
+
+export function getLiveStatus(sessionId: number | string): Promise<LiveStatusResponse> {
+  return requestJson<LiveStatusResponse>(`/analyses/${sessionId}/live`);
+}
+
+export function buildStreamUrl(sessionId: number | string, attempt = 0): string {
+  return `${resolveApiBaseUrl()}/analyses/${sessionId}/stream.mjpg?a=${attempt}`;
+}

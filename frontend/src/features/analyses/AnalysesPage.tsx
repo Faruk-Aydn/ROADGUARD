@@ -1,14 +1,14 @@
 import { useState, type ChangeEvent, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, FileImage, FileVideo, RefreshCw, UploadCloud } from "lucide-react";
+import { ArrowRight, FileImage, FileVideo, RefreshCw, UploadCloud, Video } from "lucide-react";
 
 import { EmptyState } from "../../components/feedback/EmptyState";
 import { ErrorState } from "../../components/feedback/ErrorState";
 import { LoadingState } from "../../components/feedback/LoadingState";
 import { Button } from "../../components/ui/Button";
 import { Card, CardDescription, CardHeader, CardTitle } from "../../components/ui/Card";
-import { createAnalysis, listAnalyses } from "../../services/apiClient";
+import { createAnalysis, listAnalyses, startLiveSession } from "../../services/apiClient";
 import type { AnalysisSourceType, AnalysisStatusValue } from "../../types/analysis";
 import { AnalysisStatusBadge } from "./AnalysisStatusBadge";
 
@@ -28,6 +28,77 @@ function formatTimestamp(iso: string): string {
   } catch {
     return iso;
   }
+}
+
+function CameraStartCard() {
+  const navigate = useNavigate();
+  const [cameraIndex, setCameraIndex] = useState("0");
+  const [cameraConfidence, setCameraConfidence] = useState("0.35");
+  const startMutation = useMutation({
+    mutationFn: () =>
+      startLiveSession({
+        cameraIndex: Number(cameraIndex),
+        confidenceThreshold: Number(cameraConfidence),
+      }),
+    onSuccess: (session) => navigate(`/live-analysis/${session.id}`),
+  });
+
+  return (
+    <Card>
+      <CardHeader>
+        <div>
+          <CardTitle>Kamera ile Canlı Analiz</CardTitle>
+          <CardDescription>
+            Worker'ın çalıştığı bilgisayara bağlı kamera kullanılır. İşlenmiş görüntü tarayıcıda canlı gösterilir.
+          </CardDescription>
+        </div>
+      </CardHeader>
+      <form
+        className="flex flex-wrap items-end gap-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          startMutation.mutate();
+        }}
+      >
+        <div>
+          <label htmlFor="camera-index" className="mb-1 block text-xs font-medium text-[var(--rg-text-primary)]">
+            Kamera
+          </label>
+          <select
+            id="camera-index"
+            value={cameraIndex}
+            onChange={(e) => setCameraIndex(e.target.value)}
+            className="h-10 rounded-lg border border-[var(--rg-border)] bg-white px-3 text-sm"
+          >
+            {[0, 1, 2, 3].map((i) => (
+              <option key={i} value={i}>Kamera {i}{i === 0 ? " (varsayılan)" : ""}</option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="camera-conf" className="mb-1 block text-xs font-medium text-[var(--rg-text-primary)]">
+            Güven eşiği
+          </label>
+          <input
+            id="camera-conf"
+            type="number"
+            min="0.05"
+            max="1"
+            step="0.05"
+            value={cameraConfidence}
+            onChange={(e) => setCameraConfidence(e.target.value)}
+            className="h-10 w-28 rounded-lg border border-[var(--rg-border)] bg-white px-3 text-sm"
+          />
+        </div>
+        <Button type="submit" loading={startMutation.isPending} icon={<Video className="h-4 w-4" aria-hidden="true" />}>
+          Kamerayı Başlat
+        </Button>
+      </form>
+      {startMutation.isError && (
+        <p role="alert" className="mt-2 text-xs text-[#DC2626]">{startMutation.error.message}</p>
+      )}
+    </Card>
+  );
 }
 
 export function AnalysesPage() {
@@ -148,6 +219,7 @@ export function AnalysesPage() {
 
   return (
     <div className="space-y-6">
+      <CameraStartCard />
       <Card>
         <CardHeader>
           <div>

@@ -48,6 +48,10 @@ export interface AnalysisSessionItem {
   detection_count: number;
   cancellable: boolean;
   cancel_requested: boolean;
+  pause_requested?: boolean;
+  latitude?: number | null;
+  longitude?: number | null;
+  location_source?: string | null;
   error_message: string | null;
   created_at: string;
   started_at: string | null;

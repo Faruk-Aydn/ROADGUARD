@@ -21,6 +21,7 @@ import {
   type EvidenceVariant,
 } from "../../types/analysis";
 import { AnalysisStatusBadge } from "./AnalysisStatusBadge";
+import { LiveVideoPanel } from "./LiveVideoPanel";
 
 function EvidencePreviewPanel({ detections }: { detections: DetectionListItem[] }) {
   const withEvidence = detections.filter((d) => d.evidence !== null);
@@ -149,6 +150,8 @@ export function AnalysisDetailPage() {
     return null;
   }
 
+  const showLive = !isTerminalAnalysisStatus(session.status) && session.source_type !== "IMAGE";
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -170,7 +173,7 @@ export function AnalysisDetailPage() {
           >
             Yenile
           </Button>
-          {session.cancellable && (
+          {session.cancellable && !showLive && (
             <Button
               variant="danger"
               size="sm"
@@ -184,6 +187,8 @@ export function AnalysisDetailPage() {
           )}
         </div>
       </div>
+
+      {showLive && <LiveVideoPanel session={session} />}
 
       <Card>
         <CardHeader>

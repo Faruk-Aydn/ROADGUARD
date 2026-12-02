@@ -4,9 +4,9 @@ import { useState } from "react";
 
 import {
   DistributionBars,
-  StatCard,
   TrendChart,
 } from "../../components/data/Charts";
+import { StatCard } from "../../components/data/StatCard";
 import { toDistribution } from "../../lib/chartData";
 import { FilterBar } from "../../components/data/FilterBar";
 import { ErrorState } from "../../components/feedback/ErrorState";

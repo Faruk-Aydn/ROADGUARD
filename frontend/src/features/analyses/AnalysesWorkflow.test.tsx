@@ -351,7 +351,8 @@ describe("AnalysesWorkflow", () => {
     const { unmount } = renderAnalysesRoute("/live-analysis/44");
     expect(await screen.findByText(/İlerleme yüzdesi belirsiz/i)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: /Analizi İptal Et/i }));
+    // Active video sessions are stopped from the live panel.
+    fireEvent.click(screen.getByRole("button", { name: /^Durdur$/ }));
     await waitFor(() => {
       expect(screen.getByText("İptal Edildi")).toBeInTheDocument();
     });
