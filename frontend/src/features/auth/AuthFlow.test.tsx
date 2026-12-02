@@ -136,7 +136,7 @@ describe("AuthFlow integration", () => {
     fireEvent.click(screen.getByRole("button", { name: "Giriş Yap" }));
 
     await waitFor(() => {
-      expect(screen.getByText("Sistem ve Altyapı Durumu")).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "Genel Bakış" })).toBeInTheDocument();
     });
   });
 
@@ -170,7 +170,7 @@ describe("AuthFlow integration", () => {
     renderWithRouter("/");
 
     await waitFor(() => {
-      expect(screen.getByText("Sistem ve Altyapı Durumu")).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "Genel Bakış" })).toBeInTheDocument();
     });
 
     fireEvent.click(screen.getByRole("button", { name: "Çıkış Yap" }));

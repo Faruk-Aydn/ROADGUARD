@@ -107,6 +107,8 @@ export interface DetectionListItem {
   status: "PENDING" | "PLANNED" | "COMPLETED" | "INVALID";
   evidence: EvidenceLinks | null;
   latest_history: StatusHistoryItem | null;
+  latitude?: number | null;
+  longitude?: number | null;
 }
 
 export interface AnalysisResultsResponse {

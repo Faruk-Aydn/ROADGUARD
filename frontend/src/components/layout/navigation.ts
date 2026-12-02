@@ -8,7 +8,6 @@ import {
   MapPin,
   Settings,
   Users,
-  Wrench,
 } from "lucide-react";
 
 import type { UserRole } from "../../types/auth";
@@ -22,13 +21,12 @@ export interface NavItem {
 }
 
 export const SIDEBAR_NAVIGATION: NavItem[] = [
-  { id: "dashboard", label: "Dashboard", path: "/", icon: LayoutDashboard },
-  { id: "detections", label: "Yol Hasarları", path: "/detections", icon: AlertTriangle },
-  { id: "map", label: "Harita", path: "/map", icon: MapPin },
-  { id: "live-analysis", label: "Analizler", path: "/live-analysis", icon: Activity },
-  { id: "maintenance", label: "Bakım ve Onarım", path: "/maintenance", icon: Wrench },
-  { id: "reports", label: "Raporlar", path: "/reports", icon: BarChart3 },
-  { id: "system", label: "Model Yönetimi", path: "/system", icon: Cpu },
+  { id: "dashboard", label: "Genel Bakış", path: "/", icon: LayoutDashboard },
+  { id: "live-analysis", label: "Canlı Analiz", path: "/live-analysis", icon: Activity },
+  { id: "detections", label: "Hasar Tespitleri", path: "/detections", icon: AlertTriangle },
+  { id: "map", label: "Hasar Haritası", path: "/map", icon: MapPin },
+  { id: "reports", label: "Raporlama", path: "/reports", icon: BarChart3 },
+  { id: "system", label: "Model ve Sistem", path: "/system", icon: Cpu },
   {
     id: "users",
     label: "Kullanıcı Yönetimi",
@@ -38,7 +36,7 @@ export const SIDEBAR_NAVIGATION: NavItem[] = [
   },
   {
     id: "settings",
-    label: "Sistem Ayarları",
+    label: "Ayarlar",
     path: "/settings",
     icon: Settings,
     allowedRoles: ["ADMIN"],

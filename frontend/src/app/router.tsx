@@ -1,3 +1,4 @@
+import { lazy, Suspense, type ReactNode } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 
 import { AppLayout } from "../components/layout/AppLayout";
@@ -8,8 +9,21 @@ import { ProtectedRoute } from "../features/auth/ProtectedRoute";
 import { AnalysesPage } from "../features/analyses/AnalysesPage";
 import { AnalysisDetailPage } from "../features/analyses/AnalysisDetailPage";
 import { DetectionDetailPage } from "../features/analyses/DetectionDetailPage";
-import { DashboardPage } from "../features/dashboard/DashboardPage";
+import { DetectionsPage } from "../features/detections/DetectionsPage";
 import { ModulePage } from "../features/placeholders/ModulePage";
+
+// Chart- and map-heavy pages are split into separate chunks.
+const DashboardPage = lazy(() =>
+  import("../features/dashboard/DashboardPage").then((m) => ({ default: m.DashboardPage })),
+);
+const MapPage = lazy(() => import("../features/map/MapPage").then((m) => ({ default: m.MapPage })));
+const ReportsPage = lazy(() =>
+  import("../features/reports/ReportsPage").then((m) => ({ default: m.ReportsPage })),
+);
+
+function Lazy({ children }: { children: ReactNode }) {
+  return <Suspense fallback={<LoadingState message="Sayfa yükleniyor..." />}>{children}</Suspense>;
+}
 
 function ProtectedShell() {
   const { user, isLoading, logout, isLoggingOut } = useAuth();
@@ -33,14 +47,14 @@ export function AppRoutes() {
           </ProtectedRoute>
         }
       >
-        <Route path="/" element={<DashboardPage />} />
-        <Route path="/detections" element={<ModulePage moduleKey="detections" />} />
+        <Route path="/" element={<Lazy><DashboardPage /></Lazy>} />
+        <Route path="/detections" element={<DetectionsPage />} />
         <Route path="/detections/:detectionId" element={<DetectionDetailPage />} />
-        <Route path="/map" element={<ModulePage moduleKey="map" />} />
+        <Route path="/map" element={<Lazy><MapPage /></Lazy>} />
         <Route path="/live-analysis" element={<AnalysesPage />} />
         <Route path="/live-analysis/:sessionId" element={<AnalysisDetailPage />} />
-        <Route path="/maintenance" element={<ModulePage moduleKey="maintenance" />} />
-        <Route path="/reports" element={<ModulePage moduleKey="reports" />} />
+        <Route path="/maintenance" element={<Navigate to="/detections?status=PLANNED" replace />} />
+        <Route path="/reports" element={<Lazy><ReportsPage /></Lazy>} />
         <Route path="/system" element={<ModulePage moduleKey="system" />} />
         <Route
           path="/users"

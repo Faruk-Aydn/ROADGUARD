@@ -7,8 +7,19 @@ import type {
   AnalysisStatusValue,
   DetectionDetailResponse,
   EvidenceVariant,
+  StatusHistoryItem,
 } from "../types/analysis";
 import type { UserPublic } from "../types/auth";
+import type { DetectionStatusValue } from "../components/ui/Badge";
+import type {
+  DashboardSummary,
+  DetectionFilterParams,
+  DetectionListParams,
+  DetectionListResponse,
+  MapIncidentsResponse,
+  TrendBucket,
+  TrendsResponse,
+} from "../types/detections";
 
 export interface ApiErrorPayload {
   error?: {
@@ -215,4 +226,62 @@ export function getDetectionDetail(detectionId: number | string): Promise<Detect
 
 export function buildEvidenceUrl(evidenceId: number, variant: EvidenceVariant): string {
   return `${resolveApiBaseUrl()}/evidence/${evidenceId}/${variant}`;
+}
+
+// ---------------------------------------------------------------------------
+// Detection management, dashboard, reports and map (A7)
+// ---------------------------------------------------------------------------
+
+export function buildQueryString(params: object): string {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params as Record<string, unknown>)) {
+    if (value === undefined || value === null || value === "") continue;
+    query.set(key, String(value));
+  }
+  const text = query.toString();
+  return text ? `?${text}` : "";
+}
+
+export function listDetections(params: DetectionListParams = {}): Promise<DetectionListResponse> {
+  return requestJson<DetectionListResponse>(`/detections${buildQueryString(params)}`);
+}
+
+export function buildDetectionsExportUrl(filters: DetectionFilterParams = {}): string {
+  return `${resolveApiBaseUrl()}/detections/export${buildQueryString(filters)}`;
+}
+
+export function updateDetectionStatus(
+  detectionId: number | string,
+  status: DetectionStatusValue,
+  description?: string,
+): Promise<DetectionDetailResponse> {
+  return requestJson<DetectionDetailResponse>(`/detections/${detectionId}/status`, {
+    method: "PATCH",
+    body: JSON.stringify({ status, description: description?.trim() || null }),
+  });
+}
+
+export function addDetectionNote(
+  detectionId: number | string,
+  description: string,
+): Promise<StatusHistoryItem> {
+  return requestJson<StatusHistoryItem>(`/detections/${detectionId}/notes`, {
+    method: "POST",
+    body: JSON.stringify({ description }),
+  });
+}
+
+export function getDashboardSummary(filters: DetectionFilterParams = {}): Promise<DashboardSummary> {
+  return requestJson<DashboardSummary>(`/dashboard/summary${buildQueryString(filters)}`);
+}
+
+export function getDashboardTrends(
+  filters: DetectionFilterParams = {},
+  bucket: TrendBucket = "day",
+): Promise<TrendsResponse> {
+  return requestJson<TrendsResponse>(`/dashboard/trends${buildQueryString({ ...filters, bucket })}`);
+}
+
+export function getMapIncidents(filters: DetectionFilterParams = {}): Promise<MapIncidentsResponse> {
+  return requestJson<MapIncidentsResponse>(`/map/incidents${buildQueryString(filters)}`);
 }

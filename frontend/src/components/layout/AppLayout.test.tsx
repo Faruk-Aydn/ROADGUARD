@@ -61,19 +61,18 @@ describe("AppLayout", () => {
     );
   });
 
-  it("shows all 9 navigation items for ADMIN role", async () => {
+  it("shows all 8 navigation items in PRD order for ADMIN role", async () => {
     renderShell(ADMIN_USER);
 
     const expectedLabels = [
-      "Dashboard",
-      "Yol Hasarları",
-      "Harita",
-      "Analizler",
-      "Bakım ve Onarım",
-      "Raporlar",
-      "Model Yönetimi",
+      "Genel Bakış",
+      "Canlı Analiz",
+      "Hasar Tespitleri",
+      "Hasar Haritası",
+      "Raporlama",
+      "Model ve Sistem",
       "Kullanıcı Yönetimi",
-      "Sistem Ayarları",
+      "Ayarlar",
     ];
     for (const label of expectedLabels) {
       expect(screen.getByRole("link", { name: label })).toBeInTheDocument();
@@ -87,10 +86,10 @@ describe("AppLayout", () => {
   it("hides ADMIN-only navigation items for OPERATOR role", () => {
     renderShell(OPERATOR_USER);
 
-    expect(screen.getByRole("link", { name: "Dashboard" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Yol Hasarları" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Genel Bakış" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Hasar Tespitleri" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Kullanıcı Yönetimi" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Sistem Ayarları" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Ayarlar" })).not.toBeInTheDocument();
   });
 
   it("supports sidebar collapse, notifications popover, and user menu logout", () => {
