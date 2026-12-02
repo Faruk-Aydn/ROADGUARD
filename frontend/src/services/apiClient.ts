@@ -378,3 +378,36 @@ export function getLiveStatus(sessionId: number | string): Promise<LiveStatusRes
 export function buildStreamUrl(sessionId: number | string, attempt = 0): string {
   return `${resolveApiBaseUrl()}/analyses/${sessionId}/stream.mjpg?a=${attempt}`;
 }
+
+// ---------------------------------------------------------------------------
+// User management (ADMIN)
+// ---------------------------------------------------------------------------
+
+export interface UserCreatePayload {
+  name: string;
+  email: string;
+  password: string;
+  role: UserPublic["role"];
+}
+
+export function listUsers(): Promise<UserPublic[]> {
+  return requestJson<UserPublic[]>("/users");
+}
+
+export function createUser(payload: UserCreatePayload): Promise<UserPublic> {
+  return requestJson<UserPublic>("/users", { method: "POST", body: JSON.stringify(payload) });
+}
+
+export function updateUser(
+  userId: number,
+  payload: Partial<Pick<UserPublic, "name" | "role" | "is_active">>,
+): Promise<UserPublic> {
+  return requestJson<UserPublic>(`/users/${userId}`, { method: "PATCH", body: JSON.stringify(payload) });
+}
+
+export function resetUserPassword(userId: number, password: string): Promise<UserPublic> {
+  return requestJson<UserPublic>(`/users/${userId}/password`, {
+    method: "POST",
+    body: JSON.stringify({ password }),
+  });
+}

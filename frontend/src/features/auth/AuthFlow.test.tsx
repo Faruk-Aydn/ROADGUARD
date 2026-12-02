@@ -215,7 +215,7 @@ describe("AuthFlow integration", () => {
     activeUser = ADMIN_USER;
     renderWithRouter("/users");
     await waitFor(() => {
-      expect(screen.getByText("Planlanan Aşama: A6 & A9")).toBeInTheDocument();
+      expect(screen.getByText("Yeni Kullanıcı")).toBeInTheDocument();
     });
   });
 });

@@ -10,9 +10,9 @@ import { AnalysesPage } from "../features/analyses/AnalysesPage";
 import { AnalysisDetailPage } from "../features/analyses/AnalysisDetailPage";
 import { DetectionDetailPage } from "../features/analyses/DetectionDetailPage";
 import { DetectionsPage } from "../features/detections/DetectionsPage";
-import { ModulePage } from "../features/placeholders/ModulePage";
 import { SystemPage } from "../features/system/SystemPage";
 import { SettingsPage } from "../features/settings/SettingsPage";
+import { UsersPage } from "../features/users/UsersPage";
 
 // Chart- and map-heavy pages are split into separate chunks.
 const DashboardPage = lazy(() =>
@@ -62,7 +62,7 @@ export function AppRoutes() {
           path="/users"
           element={
             <ProtectedRoute allowedRoles={["ADMIN"]}>
-              <ModulePage moduleKey="users" />
+              <UsersPage />
             </ProtectedRoute>
           }
         />
