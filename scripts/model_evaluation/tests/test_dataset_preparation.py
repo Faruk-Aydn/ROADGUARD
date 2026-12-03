@@ -18,7 +18,9 @@ from scripts.model_evaluation.prepare_rdd2022 import parse_voc_xml, prepare_rdd2
 from scripts.model_evaluation.run_dataset_audit import main as audit_cli_main
 
 
-def _write_solid_jpeg(path: Path, color: tuple[int, int, int], size: tuple[int, int] = (64, 48)) -> None:
+def _write_solid_jpeg(
+    path: Path, color: tuple[int, int, int], size: tuple[int, int] = (64, 48)
+) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     img = Image.new("RGB", size, color=color)
     img.save(path, format="JPEG")
@@ -54,7 +56,9 @@ def _write_voc_xml(
     path.write_text(xml_text, encoding="utf-8")
 
 
-def test_audit_detects_corrupt_images_within_duplicates_and_class_mismatch(tmp_path: Path) -> None:
+def test_audit_detects_corrupt_images_within_duplicates_and_class_mismatch(
+    tmp_path: Path,
+) -> None:
     ds_root = tmp_path / "yolo_ds"
     for split in ("train", "val"):
         (ds_root / "images" / split).mkdir(parents=True, exist_ok=True)
@@ -76,7 +80,9 @@ def test_audit_detects_corrupt_images_within_duplicates_and_class_mismatch(tmp_p
 
     # Val: valid unique image
     _write_solid_jpeg(ds_root / "images" / "val" / "v1.jpg", (0, 255, 0))
-    (ds_root / "labels" / "val" / "v1.txt").write_text("3 0.4 0.4 0.3 0.3\n", encoding="utf-8")
+    (ds_root / "labels" / "val" / "v1.txt").write_text(
+        "3 0.4 0.4 0.3 0.3\n", encoding="utf-8"
+    )
 
     # Wrong class order (swap 0 and 3)
     bad_yaml = ds_root / "data.yaml"
@@ -143,12 +149,12 @@ def test_parse_voc_xml_logs_unmapped_and_rejects_invalid_boxes(tmp_path: Path) -
         width=200,
         height=100,
         objects=[
-            ("D40", (20, 10, 60, 50)),       # valid pothole -> class 3
-            ("D00", (0, 0, 100, 100)),       # valid longitudinal -> class 0
-            ("D43", (10, 10, 50, 50)),       # unmapped class -> must NOT be remapped
-            ("Repair", (5, 5, 25, 25)),      # unmapped class
-            ("D10", (50, 10, 40, 50)),       # invalid: xmax <= xmin
-            ("D20", (10, 10, 250, 90)),      # invalid: xmax > width
+            ("D40", (20, 10, 60, 50)),  # valid pothole -> class 3
+            ("D00", (0, 0, 100, 100)),  # valid longitudinal -> class 0
+            ("D43", (10, 10, 50, 50)),  # unmapped class -> must NOT be remapped
+            ("Repair", (5, 5, 25, 25)),  # unmapped class
+            ("D10", (50, 10, 40, 50)),  # invalid: xmax <= xmin
+            ("D20", (10, 10, 250, 90)),  # invalid: xmax > width
         ],
     )
 
@@ -179,15 +185,19 @@ def test_prepare_rdd2022_yolo_end_to_end_leak_free_and_audited(tmp_path: Path) -
             raw_root / "Japan" / "train" / "annotations" / "xmls" / f"jp_{idx:02d}.xml",
             width=100,
             height=80,
-            objects=[("D40", (10, 10, 40, 40))] if idx % 2 == 0 else [("D00", (15, 10, 35, 70))],
+            objects=[("D40", (10, 10, 40, 40))]
+            if idx % 2 == 0
+            else [("D00", (15, 10, 35, 70))],
         )
 
     for idx in range(6):
         in_img = raw_root / "India" / "train" / "images" / f"in_{idx:02d}.jpg"
         _write_solid_jpeg(in_img, (10, idx * 40 % 250, 90), size=(100, 80))
-        objs = [("D10", (10, 20, 80, 40)), ("D43", (5, 5, 25, 25))] if idx < 3 else [
-            ("D20", (20, 20, 70, 60))
-        ]
+        objs = (
+            [("D10", (10, 20, 80, 40)), ("D43", (5, 5, 25, 25))]
+            if idx < 3
+            else [("D20", (20, 20, 70, 60))]
+        )
         _write_voc_xml(
             raw_root / "India" / "train" / "annotations" / "xmls" / f"in_{idx:02d}.xml",
             width=100,
@@ -197,7 +207,9 @@ def test_prepare_rdd2022_yolo_end_to_end_leak_free_and_audited(tmp_path: Path) -
 
     # Duplicate image of jp_00 under India -> must be deduplicated so zero split leakage!
     dup_img = raw_root / "India" / "train" / "images" / "dup_jp00.jpg"
-    dup_img.write_bytes((raw_root / "Japan" / "train" / "images" / "jp_00.jpg").read_bytes())
+    dup_img.write_bytes(
+        (raw_root / "Japan" / "train" / "images" / "jp_00.jpg").read_bytes()
+    )
     _write_voc_xml(
         raw_root / "India" / "train" / "annotations" / "xmls" / "dup_jp00.xml",
         width=100,
@@ -213,7 +225,11 @@ def test_prepare_rdd2022_yolo_end_to_end_leak_free_and_audited(tmp_path: Path) -
         height=80,
         objects=[("D00", (10, 10, 30, 30))],
     )
-    _write_solid_jpeg(raw_root / "Japan" / "test" / "images" / "blind_test.jpg", (5, 5, 5), size=(100, 80))
+    _write_solid_jpeg(
+        raw_root / "Japan" / "test" / "images" / "blind_test.jpg",
+        (5, 5, 5),
+        size=(100, 80),
+    )
 
     yolo_out = tmp_path / "rdd2022_yolo"
     summary = prepare_rdd2022_yolo(raw_root, yolo_out, seed=42)

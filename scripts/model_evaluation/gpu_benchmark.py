@@ -102,7 +102,9 @@ def run_gpu_benchmark(
     resolved_dev = resolve_device(device)
     is_cuda = resolved_dev.startswith("cuda")
 
-    frame, source_label = _load_benchmark_image(Path(image_path) if image_path else None)
+    frame, source_label = _load_benchmark_image(
+        Path(image_path) if image_path else None
+    )
 
     gpu_name: str | None = None
     total_vram_mb: float | None = None

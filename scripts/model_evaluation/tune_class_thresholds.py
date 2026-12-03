@@ -125,14 +125,13 @@ def tune(
     names = {int(k): str(v) for k, v in model.names.items()}
     img_dir = dataset_root / "images" / split
     lbl_dir = dataset_root / "labels" / split
-    images = sorted(
-        p for p in img_dir.iterdir() if p.suffix.lower() in IMAGE_EXTENSIONS
-    )
+    if not any(p.suffix.lower() in IMAGE_EXTENSIONS for p in img_dir.iterdir()):
+        raise FileNotFoundError(f"No images found in {img_dir}")
 
     per_class: dict[int, list[tuple[float, bool]]] = defaultdict(list)
     gt_count: dict[int, int] = defaultdict(int)
     for result in model.predict(
-        source=[str(p) for p in images],
+        source=str(img_dir),  # stream from disk; a path list is loaded into RAM at once
         conf=min_conf,
         iou=0.45,
         imgsz=imgsz,

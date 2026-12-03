@@ -210,7 +210,12 @@ def parse_voc_xml(
         bw = (xmax - xmin) / float(width)
         bh = (ymax - ymin) / float(height)
 
-        if not (0.0 <= xc <= 1.0 and 0.0 <= yc <= 1.0 and 0.0 < bw <= 1.0 and 0.0 < bh <= 1.0):
+        if not (
+            0.0 <= xc <= 1.0
+            and 0.0 <= yc <= 1.0
+            and 0.0 < bw <= 1.0
+            and 0.0 < bh <= 1.0
+        ):
             invalid_boxes += 1
             continue
 
@@ -251,10 +256,18 @@ def _find_matching_xml(img_path: Path, source_root: Path) -> Path | None:
         idx = len(parts_lower) - 1 - parts_lower[::-1].index("images")
         xml_parts = list(img_path.parts)
         prefix = Path(*xml_parts[:idx]) if idx > 0 else Path(".")
-        rel_after_images = Path(*xml_parts[idx + 1 :]) if idx + 1 < len(xml_parts) else Path(img_path.name)
-        candidates.append((prefix / "annotations" / "xmls" / rel_after_images).with_suffix(".xml"))
+        rel_after_images = (
+            Path(*xml_parts[idx + 1 :])
+            if idx + 1 < len(xml_parts)
+            else Path(img_path.name)
+        )
+        candidates.append(
+            (prefix / "annotations" / "xmls" / rel_after_images).with_suffix(".xml")
+        )
         candidates.append((prefix / "xmls" / rel_after_images).with_suffix(".xml"))
-        candidates.append((prefix / "annotations" / rel_after_images).with_suffix(".xml"))
+        candidates.append(
+            (prefix / "annotations" / rel_after_images).with_suffix(".xml")
+        )
         candidates.append(prefix / "annotations" / "xmls" / f"{img_path.stem}.xml")
         candidates.append(prefix / "xmls" / f"{img_path.stem}.xml")
 
@@ -351,7 +364,9 @@ def _build_stratification_diagnostics(
 
     for cid in sorted(ROADGUARD_CLASS_NAMES):
         cls_name = ROADGUARD_CLASS_NAMES[cid]
-        total_cls_boxes = sum(split_box_counters[sp].get(cid, 0) for sp in split_box_counters)
+        total_cls_boxes = sum(
+            split_box_counters[sp].get(cid, 0) for sp in split_box_counters
+        )
         if total_cls_boxes == 0:
             per_class[cls_name] = {
                 "total_boxes": 0,
@@ -377,7 +392,9 @@ def _build_stratification_diagnostics(
 
     return {
         "strategy": "group_aware_country_and_rarest_class_priority",
-        "rare_class_priority_order": [ROADGUARD_CLASS_NAMES[cid] for cid in _CLASS_PRIORITY_FOR_STRATUM],
+        "rare_class_priority_order": [
+            ROADGUARD_CLASS_NAMES[cid] for cid in _CLASS_PRIORITY_FOR_STRATUM
+        ],
         "target_ratios": target_ratios,
         "per_class_distribution_across_splits": per_class,
         "max_observed_deviation": round(max_deviation, 4),
@@ -412,7 +429,9 @@ def prepare_rdd2022_yolo(
     out = Path(output_root).resolve()
 
     all_images = sorted(
-        p for p in src.rglob("*") if p.is_file() and p.suffix.lower() in IMAGE_EXTENSIONS
+        p
+        for p in src.rglob("*")
+        if p.is_file() and p.suffix.lower() in IMAGE_EXTENSIONS
     )
 
     blind_test_skipped = 0
@@ -464,7 +483,10 @@ def prepare_rdd2022_yolo(
         if parsed.label_category == "unmapped_only":
             excluded_unmapped_only += 1
             continue
-        if parsed.label_category == "mixed_supported_and_unmapped" and unmapped_policy == "exclude":
+        if (
+            parsed.label_category == "mixed_supported_and_unmapped"
+            and unmapped_policy == "exclude"
+        ):
             excluded_mixed_unmapped += 1
             continue
 
@@ -488,7 +510,9 @@ def prepare_rdd2022_yolo(
         )
 
     if not candidates:
-        raise ValueError(f"Seçilen politikayla geçerli etiketli RDD2022 örneği kalmadı: {src}")
+        raise ValueError(
+            f"Seçilen politikayla geçerli etiketli RDD2022 örneği kalmadı: {src}"
+        )
 
     # Cluster atomically by capture group so multi-frame sequences never span splits.
     grouped_candidates: dict[str, list[_PreparedCandidate]] = defaultdict(list)
@@ -512,7 +536,9 @@ def prepare_rdd2022_yolo(
     for stratum_key in sorted(groups_by_stratum):
         group_list = list(groups_by_stratum[stratum_key])
         rng.shuffle(group_list)
-        n_train, n_val, n_test = _allocate_split_counts(len(group_list), train_ratio, val_ratio)
+        n_train, n_val, n_test = _allocate_split_counts(
+            len(group_list), train_ratio, val_ratio
+        )
         allocations = {
             "train": group_list[:n_train],
             "validation": group_list[n_train : n_train + n_val],
@@ -547,7 +573,9 @@ def prepare_rdd2022_yolo(
                 stem = f"{item.country}_{item.image_path.stem}_{item.sha256[:8]}"
             used_stems.add(stem)
 
-            target_img = out / "images" / dir_name / f"{stem}{item.image_path.suffix.lower()}"
+            target_img = (
+                out / "images" / dir_name / f"{stem}{item.image_path.suffix.lower()}"
+            )
             target_lbl = out / "labels" / dir_name / f"{stem}.txt"
 
             shutil.copy2(item.image_path, target_img)
@@ -565,7 +593,9 @@ def prepare_rdd2022_yolo(
         split_box_counters[sp_name] = box_counter
         total_sp_boxes = sum(box_counter.values())
         pothole_share = (
-            round(box_counter.get(3, 0) / total_sp_boxes, 4) if total_sp_boxes > 0 else None
+            round(box_counter.get(3, 0) / total_sp_boxes, 4)
+            if total_sp_boxes > 0
+            else None
         )
         split_stats[sp_name] = {
             "directory": f"images/{dir_name}",
@@ -626,7 +656,11 @@ def prepare_rdd2022_yolo(
         "output_root": str(out),
         "data_yaml_path": str(data_yaml_path),
         "seed": seed,
-        "ratios": {"train": train_ratio, "validation": val_ratio, "internal_test": test_ratio},
+        "ratios": {
+            "train": train_ratio,
+            "validation": val_ratio,
+            "internal_test": test_ratio,
+        },
         "internal_test_note": (
             "`internal_test` split'i kamuya açık etiketli RDD2022 train havuzunun ayrılmış %15'lik "
             "parçasıdır; resmî etiketsiz RDD2022 test kümesi DEĞİLDİR ve eğitim/eşik seçiminde kullanılmaz."
@@ -638,7 +672,9 @@ def prepare_rdd2022_yolo(
         "label_policy_summary": {
             "supported_only_images": category_counts.get("supported_only", 0),
             "clean_background_images": category_counts.get("clean_background", 0),
-            "mixed_supported_and_unmapped_images": category_counts.get("mixed_supported_and_unmapped", 0),
+            "mixed_supported_and_unmapped_images": category_counts.get(
+                "mixed_supported_and_unmapped", 0
+            ),
             "unmapped_only_images": category_counts.get("unmapped_only", 0),
         },
         "skipped": {
@@ -663,14 +699,20 @@ def prepare_rdd2022_yolo(
         "splits": split_stats,
         "stratification_diagnostics": _build_stratification_diagnostics(
             split_box_counters,
-            {"train": train_ratio, "validation": val_ratio, "internal_test": test_ratio},
+            {
+                "train": train_ratio,
+                "validation": val_ratio,
+                "internal_test": test_ratio,
+            },
         ),
         "post_split_audit": {
             "roadguard_class_match": post_audit.roadguard_class_match,
             "sha256_cross_split_leaks": post_audit.duplicate_images_across_splits,
             "phash_threshold": post_audit.phash_threshold,
             "phash_candidates_across_splits": post_audit.near_duplicate_candidates_across_splits,
-            "phash_candidates": [asdict(c) for c in post_audit.near_duplicate_candidates],
+            "phash_candidates": [
+                asdict(c) for c in post_audit.near_duplicate_candidates
+            ],
         },
     }
     summary_path = out / "preparation_summary.json"
@@ -686,22 +728,39 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Yerel RDD2022 (VOC XML) veri setini RoadGuard YOLO formatına ve sızıntısız split'lere dönüştürür.",
     )
-    parser.add_argument("--source", type=Path, required=True, help="İndirilip açılmış RDD2022 kök dizini.")
+    parser.add_argument(
+        "--source",
+        type=Path,
+        required=True,
+        help="İndirilip açılmış RDD2022 kök dizini.",
+    )
     parser.add_argument(
         "--output",
         type=Path,
         required=True,
         help="Çıktı YOLO dizini (ör. data/datasets/rdd2022_yolo).",
     )
-    parser.add_argument("--train-ratio", type=float, default=0.70, help="Eğitim oranı (varsayılan: 0.70).")
-    parser.add_argument("--val-ratio", type=float, default=0.15, help="Doğrulama oranı (varsayılan: 0.15).")
+    parser.add_argument(
+        "--train-ratio",
+        type=float,
+        default=0.70,
+        help="Eğitim oranı (varsayılan: 0.70).",
+    )
+    parser.add_argument(
+        "--val-ratio",
+        type=float,
+        default=0.15,
+        help="Doğrulama oranı (varsayılan: 0.15).",
+    )
     parser.add_argument(
         "--test-ratio",
         type=float,
         default=0.15,
         help="İç test (internal_test) oranı (varsayılan: 0.15).",
     )
-    parser.add_argument("--seed", type=int, default=42, help="Rastgelelik tohumu (varsayılan: 42).")
+    parser.add_argument(
+        "--seed", type=int, default=42, help="Rastgelelik tohumu (varsayılan: 42)."
+    )
     parser.add_argument(
         "--unmapped-policy",
         choices=sorted(VALID_UNMAPPED_POLICIES),

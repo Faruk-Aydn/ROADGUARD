@@ -33,7 +33,11 @@ def _save_patterned_jpeg(
     angle = pattern_seed * 0.37
     cx = 0.18 + 0.64 * ((pattern_seed * 0.381966) % 1.0)
     cy = 0.18 + 0.64 * ((pattern_seed * 0.618033) % 1.0)
-    base = 120.0 + 70.0 * np.sin(x_norm * 2.5 + angle) + 45.0 * np.cos(y_norm * 2.0 - angle)
+    base = (
+        120.0
+        + 70.0 * np.sin(x_norm * 2.5 + angle)
+        + 45.0 * np.cos(y_norm * 2.0 - angle)
+    )
     # Add distinct dark pothole/patch ellipse at (cx, cy) so different seeds have distinct dHash bits
     dist = ((x_norm - cx) ** 2) / 0.04 + ((y_norm - cy) ** 2) / 0.03
     base = np.where(dist < 1.0, base * 0.35, base)
@@ -93,12 +97,16 @@ def test_sha256_exact_leak_vs_dhash_recompressed_candidate(tmp_path: Path) -> No
     assert sim_train.read_bytes() != sim_val.read_bytes()
 
     # Completely unrelated val image
-    _save_patterned_jpeg(ds_root / "images" / "val" / "distinct.jpg", pattern_seed=51, size=(160, 120))
+    _save_patterned_jpeg(
+        ds_root / "images" / "val" / "distinct.jpg", pattern_seed=51, size=(160, 120)
+    )
 
     for sp_dir in (ds_root / "images" / "train", ds_root / "images" / "val"):
         lbl_dir = ds_root / "labels" / sp_dir.name
         for img in sp_dir.glob("*.jpg"):
-            (lbl_dir / f"{img.stem}.txt").write_text("3 0.5 0.5 0.2 0.2\n", encoding="utf-8")
+            (lbl_dir / f"{img.stem}.txt").write_text(
+                "3 0.5 0.5 0.2 0.2\n", encoding="utf-8"
+            )
 
     data_yaml = ds_root / "data.yaml"
     data_yaml.write_text(
@@ -129,17 +137,30 @@ def test_sha256_exact_leak_vs_dhash_recompressed_candidate(tmp_path: Path) -> No
     assert strict_report.near_duplicate_candidates_across_splits == 0
 
 
-def test_group_isolation_prevents_sequence_splitting_and_reports_absence(tmp_path: Path) -> None:
+def test_group_isolation_prevents_sequence_splitting_and_reports_absence(
+    tmp_path: Path,
+) -> None:
     """Keep capture-group frames atomic in one split and report clearly when group info is missing."""
     grouped_src = tmp_path / "grouped_raw"
     # Create 4 multi-frame groups in Japan (XML sequence metadata) and 4 in India (filename prefix)
     for grp_idx in range(4):
         for frame_idx in range(2):
             seed = grp_idx * 10 + frame_idx + 1
-            jp_img = grouped_src / "Japan" / "train" / "images" / f"jp_g{grp_idx}_f{frame_idx}.jpg"
+            jp_img = (
+                grouped_src
+                / "Japan"
+                / "train"
+                / "images"
+                / f"jp_g{grp_idx}_f{frame_idx}.jpg"
+            )
             _save_patterned_jpeg(jp_img, pattern_seed=seed)
             _write_voc_xml(
-                grouped_src / "Japan" / "train" / "annotations" / "xmls" / f"jp_g{grp_idx}_f{frame_idx}.xml",
+                grouped_src
+                / "Japan"
+                / "train"
+                / "annotations"
+                / "xmls"
+                / f"jp_g{grp_idx}_f{frame_idx}.xml",
                 objects=[("D40", (10, 10, 45, 45))],
                 sequence_id=f"jp_trip_{grp_idx}",
             )
@@ -148,7 +169,12 @@ def test_group_isolation_prevents_sequence_splitting_and_reports_absence(tmp_pat
             in_img = grouped_src / "India" / "train" / "images" / f"{in_stem}.jpg"
             _save_patterned_jpeg(in_img, pattern_seed=seed + 100)
             _write_voc_xml(
-                grouped_src / "India" / "train" / "annotations" / "xmls" / f"{in_stem}.xml",
+                grouped_src
+                / "India"
+                / "train"
+                / "annotations"
+                / "xmls"
+                / f"{in_stem}.xml",
                 objects=[("D00", (20, 10, 40, 80))],
             )
 
@@ -166,8 +192,13 @@ def test_group_isolation_prevents_sequence_splitting_and_reports_absence(tmp_pat
             split_for_stem[img_file.stem] = dir_name
 
     for grp_idx in range(4):
-        assert split_for_stem[f"jp_g{grp_idx}_f0"] == split_for_stem[f"jp_g{grp_idx}_f1"]
-        assert split_for_stem[f"seqIn{grp_idx}_frame0"] == split_for_stem[f"seqIn{grp_idx}_frame1"]
+        assert (
+            split_for_stem[f"jp_g{grp_idx}_f0"] == split_for_stem[f"jp_g{grp_idx}_f1"]
+        )
+        assert (
+            split_for_stem[f"seqIn{grp_idx}_frame0"]
+            == split_for_stem[f"seqIn{grp_idx}_frame1"]
+        )
 
     # Scenario without any capture group metadata
     ungrouped_src = tmp_path / "ungrouped_raw"
@@ -175,21 +206,34 @@ def test_group_isolation_prevents_sequence_splitting_and_reports_absence(tmp_pat
         img = ungrouped_src / "Japan" / "train" / "images" / f"random_{idx}.jpg"
         _save_patterned_jpeg(img, pattern_seed=idx + 200)
         _write_voc_xml(
-            ungrouped_src / "Japan" / "train" / "annotations" / "xmls" / f"random_{idx}.xml",
+            ungrouped_src
+            / "Japan"
+            / "train"
+            / "annotations"
+            / "xmls"
+            / f"random_{idx}.xml",
             objects=[("D40", (10, 10, 40, 40))],
         )
-    ungrouped_summary = prepare_rdd2022_yolo(ungrouped_src, tmp_path / "ungrouped_yolo", seed=42)
+    ungrouped_summary = prepare_rdd2022_yolo(
+        ungrouped_src, tmp_path / "ungrouped_yolo", seed=42
+    )
     assert ungrouped_summary["group_splitting"]["group_metadata_detected"] is False
     assert "bulunamadı" in ungrouped_summary["group_splitting"]["note"]
 
 
-def test_unmapped_policy_corrupt_files_empty_labels_and_stratification_report(tmp_path: Path) -> None:
+def test_unmapped_policy_corrupt_files_empty_labels_and_stratification_report(
+    tmp_path: Path,
+) -> None:
     """Cover mixed/unmapped-only exclusions, corrupt XML/image, clean empty labels, and split metrics."""
     raw = tmp_path / "comprehensive_raw"
 
     # Case A: Clean supported-only images across countries & classes (multi-label included)
     clean_specs = [
-        ("Japan", "jp_pothole_1", [("D40", (10, 10, 50, 50)), ("D00", (60, 10, 80, 85))]),
+        (
+            "Japan",
+            "jp_pothole_1",
+            [("D40", (10, 10, 50, 50)), ("D00", (60, 10, 80, 85))],
+        ),
         ("Japan", "jp_pothole_2", [("D40", (15, 15, 45, 45))]),
         ("Japan", "jp_pothole_3", [("D40", (20, 20, 60, 60))]),
         ("Japan", "jp_crack_1", [("D10", (10, 30, 100, 50))]),
@@ -197,31 +241,43 @@ def test_unmapped_policy_corrupt_files_empty_labels_and_stratification_report(tm
         ("India", "in_pothole_1", [("D40", (12, 12, 42, 42))]),
         ("India", "in_crack_1", [("D00", (25, 10, 45, 90))]),
         ("India", "in_crack_2", [("D10", (15, 40, 110, 60))]),
-        ("India", "in_clean_empty", []),  # Clean background road (empty label preserved)
+        (
+            "India",
+            "in_clean_empty",
+            [],
+        ),  # Clean background road (empty label preserved)
     ]
     for idx, (country, stem, objs) in enumerate(clean_specs, start=1):
-        _save_patterned_jpeg(raw / country / "train" / "images" / f"{stem}.jpg", pattern_seed=idx * 3)
+        _save_patterned_jpeg(
+            raw / country / "train" / "images" / f"{stem}.jpg", pattern_seed=idx * 3
+        )
         _write_voc_xml(
             raw / country / "train" / "annotations" / "xmls" / f"{stem}.xml",
             objects=objs,
         )
 
     # Case B: Mixed supported + unmapped (D40 + D43) -> excluded under default 'exclude' policy
-    _save_patterned_jpeg(raw / "Japan" / "train" / "images" / "mixed_d43.jpg", pattern_seed=301)
+    _save_patterned_jpeg(
+        raw / "Japan" / "train" / "images" / "mixed_d43.jpg", pattern_seed=301
+    )
     _write_voc_xml(
         raw / "Japan" / "train" / "annotations" / "xmls" / "mixed_d43.xml",
         objects=[("D40", (10, 10, 40, 40)), ("D43", (50, 10, 90, 60))],
     )
 
     # Case C: Unmapped-only (D50 + Repair) -> always excluded (never turned into empty background)
-    _save_patterned_jpeg(raw / "India" / "train" / "images" / "unmapped_only.jpg", pattern_seed=302)
+    _save_patterned_jpeg(
+        raw / "India" / "train" / "images" / "unmapped_only.jpg", pattern_seed=302
+    )
     _write_voc_xml(
         raw / "India" / "train" / "annotations" / "xmls" / "unmapped_only.xml",
         objects=[("D50", (10, 10, 40, 40)), ("Repair", (50, 50, 90, 80))],
     )
 
     # Corrupt XML
-    _save_patterned_jpeg(raw / "Japan" / "train" / "images" / "broken_xml_img.jpg", pattern_seed=303)
+    _save_patterned_jpeg(
+        raw / "Japan" / "train" / "images" / "broken_xml_img.jpg", pattern_seed=303
+    )
     broken_xml = raw / "Japan" / "train" / "annotations" / "xmls" / "broken_xml_img.xml"
     broken_xml.parent.mkdir(parents=True, exist_ok=True)
     broken_xml.write_text("<annotation><unclosed", encoding="utf-8")
@@ -269,7 +325,9 @@ def test_unmapped_policy_corrupt_files_empty_labels_and_stratification_report(tm
         data_yaml_path=summary["data_yaml_path"],
         summary_json_path=out_dir / "preparation_summary.json",
     )
-    json_path, md_path = write_split_integrity_reports(report_payload, tmp_path / "a621_reports")
+    json_path, md_path = write_split_integrity_reports(
+        report_payload, tmp_path / "a621_reports"
+    )
     parsed_report = json.loads(json_path.read_text(encoding="utf-8"))
     assert parsed_report["status"] == "audited"
     assert parsed_report["dataset_audit"]["total_images"] == 9

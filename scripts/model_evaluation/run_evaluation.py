@@ -71,9 +71,13 @@ def build_parser() -> argparse.ArgumentParser:
         default=[416, 640, 800, 960],
         help="GPU benchmark için test edilecek giriş boyutları.",
     )
-    parser.add_argument("--warmup", type=int, default=10, help="GPU ısınma tekrar sayısı.")
+    parser.add_argument(
+        "--warmup", type=int, default=10, help="GPU ısınma tekrar sayısı."
+    )
     parser.add_argument("--runs", type=int, default=50, help="GPU ölçüm tekrar sayısı.")
-    parser.add_argument("--skip-gpu", action="store_true", help="GPU benchmark aşamasını atla.")
+    parser.add_argument(
+        "--skip-gpu", action="store_true", help="GPU benchmark aşamasını atla."
+    )
     parser.add_argument(
         "--benchmark-image",
         type=Path,

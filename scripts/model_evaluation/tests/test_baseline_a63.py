@@ -59,7 +59,9 @@ def test_match_predictions_tp_fp_misclass_and_low_conf_recovery() -> None:
         (3, 0.50, (0.00, 0.00, 0.05, 0.05)),  # FP
         (3, 0.22, (0.70, 0.70, 0.90, 0.90)),  # low-conf recovery for GT 3
     ]
-    matched = match_predictions_for_image(gt_boxes, preds, prod_conf=0.35, match_iou=0.50)
+    matched = match_predictions_for_image(
+        gt_boxes, preds, prod_conf=0.35, match_iou=0.50
+    )
 
     assert len(matched["tp"]) == 1 and matched["tp"][0]["class_id"] == 0
     assert len(matched["misclassifications"]) == 1
@@ -80,18 +82,28 @@ def test_leakage_exclusion_and_csv_export(tmp_path: Path) -> None:
 
     # Smooth synthetic scene shared across train and val (recompressed copy -> high risk)
     y_norm, x_norm = np.mgrid[0:64, 0:64].astype(np.float32) / 63.0
-    base = np.clip(120 + 70 * np.sin(x_norm * 2.5) + 45 * np.cos(y_norm * 2.0), 0, 255).astype(np.uint8)
+    base = np.clip(
+        120 + 70 * np.sin(x_norm * 2.5) + 45 * np.cos(y_norm * 2.0), 0, 255
+    ).astype(np.uint8)
     rgb = np.stack([base, base, 255 - base], axis=-1)
     tr_img = ds_root / "images" / "train" / "India_000001.jpg"
     val_dup = ds_root / "images" / "val" / "India_000002.jpg"
     Image.fromarray(rgb, mode="RGB").save(tr_img, format="JPEG", quality=95)
-    Image.fromarray(rgb, mode="RGB").resize((48, 48)).save(val_dup, format="JPEG", quality=40)
+    Image.fromarray(rgb, mode="RGB").resize((48, 48)).save(
+        val_dup, format="JPEG", quality=40
+    )
 
     # Distinct scene kept in val & internal_test
-    distinct_base = np.clip(120 + 80 * np.cos(x_norm * 4.5 + 1.2) - 50 * np.sin(y_norm * 3.0), 0, 255).astype(np.uint8)
+    distinct_base = np.clip(
+        120 + 80 * np.cos(x_norm * 4.5 + 1.2) - 50 * np.sin(y_norm * 3.0), 0, 255
+    ).astype(np.uint8)
     rgb_d = np.stack([distinct_base, 255 - distinct_base, distinct_base], axis=-1)
-    Image.fromarray(rgb_d, mode="RGB").save(ds_root / "images" / "val" / "Norway_000003.jpg", format="JPEG")
-    Image.fromarray(rgb_d, mode="RGB").resize((56, 56)).save(ds_root / "images" / "internal_test" / "Norway_000004.jpg", format="JPEG")
+    Image.fromarray(rgb_d, mode="RGB").save(
+        ds_root / "images" / "val" / "Norway_000003.jpg", format="JPEG"
+    )
+    Image.fromarray(rgb_d, mode="RGB").resize((56, 56)).save(
+        ds_root / "images" / "internal_test" / "Norway_000004.jpg", format="JPEG"
+    )
 
     src_yaml = ds_root / "data.yaml"
     src_yaml.write_text(
@@ -105,7 +117,9 @@ def test_leakage_exclusion_and_csv_export(tmp_path: Path) -> None:
     assert exclusions["val_retained_total"] == 1
     assert exclusions["internal_test_excluded_unique"] == 1
 
-    sens_yaml = write_leakage_sensitive_yaml(src_yaml, tmp_path / "sens_work", exclusions)
+    sens_yaml = write_leakage_sensitive_yaml(
+        src_yaml, tmp_path / "sens_work", exclusions
+    )
     assert sens_yaml.is_file()
 
     csv_path = write_class_metrics_csv(

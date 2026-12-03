@@ -41,3 +41,16 @@ def test_fusion_takes_cracks_and_pothole_from_assigned_members(tmp_path: Path) -
     assert fused["standard"]["map50"] == round((0.6 * 3 + 0.5) / 4, 4)
     assert cc.crack_drop(fused, cc.summarize(base)) == 0.0
     assert cc.crack_drop(cc.summarize(spec), cc.summarize(base)) == 0.5
+
+
+def test_single_class_specialist_is_only_used_inside_fusion(tmp_path: Path) -> None:
+    base = cc.load_candidate(
+        _metrics(tmp_path / "b.json", dict.fromkeys(cc.CLASSES, 0.5))
+    )
+    spec = cc.load_candidate(_metrics(tmp_path / "p.json", {"pothole": 0.7}))
+    fused = cc.summarize(
+        cc.fuse(
+            {"b": base, "p": spec}, dict.fromkeys(cc.CRACKS, "b") | {"pothole": "p"}
+        )
+    )
+    assert fused["standard"]["per_class"]["pothole"]["ap50"] == 0.7

@@ -65,16 +65,24 @@ def build_report_payload(
     )
 
     recommendations = [
-        ("1. Etiketli RDD2022 doğrulama/test veri setini (ve yerel yol hasarı etiketlerini) "
-        "`data/datasets/` altına yerleştirip `run_evaluation --data <data.yaml>` ile "
-        "gerçek mAP50, Recall ve Pothole Confusion Matrix baz çizgisini çıkarın."),
-        ("2. `confidence_threshold` analiz sonuçlarına göre Pothole recall/FP dengesini en iyi "
-        "veren eşiği (ör. 0.20–0.25 aralığı ile karşılaştırmalı) belirleyin."),
-        ("3. Pothole kaçırmalarını azaltmak için yerel kamera/video açılarından toplanan "
-        "örneklerle A6.2'de sınıf dengeli artırma (mosaic, hard-negative mining) veya "
-        "YOLOv8s fine-tuning uygulayın."),
-        ("4. RTX 3050 4 GB VRAM üzerinde gerçek zamanlı video akışı için `imgsz=640` veya "
-        "daha yüksek FPS gerekiyorsa A6 karşılaştırmasında `yolov8n` / FP16 etkisini ölçün."),
+        (
+            "1. Etiketli RDD2022 doğrulama/test veri setini (ve yerel yol hasarı etiketlerini) "
+            "`data/datasets/` altına yerleştirip `run_evaluation --data <data.yaml>` ile "
+            "gerçek mAP50, Recall ve Pothole Confusion Matrix baz çizgisini çıkarın."
+        ),
+        (
+            "2. `confidence_threshold` analiz sonuçlarına göre Pothole recall/FP dengesini en iyi "
+            "veren eşiği (ör. 0.20–0.25 aralığı ile karşılaştırmalı) belirleyin."
+        ),
+        (
+            "3. Pothole kaçırmalarını azaltmak için yerel kamera/video açılarından toplanan "
+            "örneklerle A6.2'de sınıf dengeli artırma (mosaic, hard-negative mining) veya "
+            "YOLOv8s fine-tuning uygulayın."
+        ),
+        (
+            "4. RTX 3050 4 GB VRAM üzerinde gerçek zamanlı video akışı için `imgsz=640` veya "
+            "daha yüksek FPS gerekiyorsa A6 karşılaştırmasında `yolov8n` / FP16 etkisini ölçün."
+        ),
     ]
 
     return {
@@ -107,10 +115,12 @@ def render_markdown_report(payload: dict[str, Any]) -> str:
         f"- **Dosya Boyutu / SHA256:** `{m['file_size_mb']} MB` / `{m['sha256']}`",
         f"- **Mimari / Parametre:** `{m['architecture']}` (`{m['parameter_count']}` parametre, `{m['layer_count']}` katman)",
         f"- **Sınıf Sıralaması (`model.names`):** `{m['class_names']}` (YAML uyumu: `{m['classes_match_config']}`)",
-        (f"- **Üretim Giriş / NMS / Eşik Ayarları:** `imgsz={m['runtime_config'].get('imgsz')}`, "
-        f"`conf={m['runtime_config'].get('confidence_threshold')}`, "
-        f"`iou={m['runtime_config'].get('iou_threshold')}`, "
-        f"`device={m['runtime_config'].get('device')}` (çözümlenen: `{m['resolved_runtime_device']}`)"),
+        (
+            f"- **Üretim Giriş / NMS / Eşik Ayarları:** `imgsz={m['runtime_config'].get('imgsz')}`, "
+            f"`conf={m['runtime_config'].get('confidence_threshold')}`, "
+            f"`iou={m['runtime_config'].get('iou_threshold')}`, "
+            f"`device={m['runtime_config'].get('device')}` (çözümlenen: `{m['resolved_runtime_device']}`)"
+        ),
         f"- **Checkpoint Eğitim Kaynağı:** `train_args={m['train_args_summary']}`",
         f"- **Lisans Notu:** {m['commercial_license_notes']}",
         "",
@@ -128,9 +138,11 @@ def render_markdown_report(payload: dict[str, Any]) -> str:
                 "> [!WARNING]",
                 f"> {reason}",
                 "",
-                ("- **Önerilen Yapı:** Veri sızıntısını önlemek amacıyla `data/datasets/rdd2022/` "
-                "altında bağımsız `train/`, `val/` ve `test/` dizinleri oluşturulmalı ve her "
-                "bölümleme öncesi `dataset_audit.py` SHA256 çakışma taraması çalıştırılmalıdır."),
+                (
+                    "- **Önerilen Yapı:** Veri sızıntısını önlemek amacıyla `data/datasets/rdd2022/` "
+                    "altında bağımsız `train/`, `val/` ve `test/` dizinleri oluşturulmalı ve her "
+                    "bölümleme öncesi `dataset_audit.py` SHA256 çakışma taraması çalıştırılmalıdır."
+                ),
                 "",
             ]
         )
@@ -159,8 +171,10 @@ def render_markdown_report(payload: dict[str, Any]) -> str:
     if ev is None:
         lines.extend(
             [
-                ("Etiketli `val`/`test` veri seti sağlanmadığı için Precision, Recall, mAP50, "
-                "mAP50-95, Confusion Matrix ve PR Curve henüz üretilmemiştir."),
+                (
+                    "Etiketli `val`/`test` veri seti sağlanmadığı için Precision, Recall, mAP50, "
+                    "mAP50-95, Confusion Matrix ve PR Curve henüz üretilmemiştir."
+                ),
                 "",
                 "## 4. Pothole Özel Değerlendirmesi",
                 "",
@@ -203,8 +217,10 @@ def render_markdown_report(payload: dict[str, Any]) -> str:
     if sweep is None:
         lines.extend(
             [
-                ("Hedef eşikler (`0.15, 0.20, 0.25, 0.30, 0.35, 0.40, 0.50`) için karşılaştırma "
-                "etiketli veri seti sağlandığında çalıştırılacaktır."),
+                (
+                    "Hedef eşikler (`0.15, 0.20, 0.25, 0.30, 0.35, 0.40, 0.50`) için karşılaştırma "
+                    "etiketli veri seti sağlandığında çalıştırılacaktır."
+                ),
                 "",
             ]
         )
@@ -242,7 +258,9 @@ def render_markdown_report(payload: dict[str, Any]) -> str:
         )
         for b in gpu["benchmarks"]:
             if b.get("oom_error"):
-                lines.append(f"| {b['imgsz']} | OOM | OOM | OOM | OOM | OOM | {b['oom_error']} |")
+                lines.append(
+                    f"| {b['imgsz']} | OOM | OOM | OOM | OOM | OOM | {b['oom_error']} |"
+                )
             else:
                 lines.append(
                     f"| {b['imgsz']} | {b['cold_first_inference_ms']} | {b['avg_inference_ms']} | "
@@ -274,6 +292,8 @@ def write_evaluation_reports(
     json_path = out / "evaluation_report.json"
     md_path = out / "evaluation_report.md"
 
-    json_path.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+    json_path.write_text(
+        json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8"
+    )
     md_path.write_text(render_markdown_report(payload), encoding="utf-8")
     return json_path, md_path

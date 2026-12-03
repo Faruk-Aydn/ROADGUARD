@@ -27,17 +27,25 @@ def test_ensure_safe_target_root_blocks_onedrive_and_low_disk(tmp_path: Path) ->
         ensure_safe_target_root(onedrive_dir)
 
     local_dir = tmp_path / "RoadGuardData" / "RDD2022"
-    low_space = lambda _p: _DiskUsage(total=500 * 1024**3, used=470 * 1024**3, free=30 * 1024**3)
+    low_space = lambda _p: _DiskUsage(
+        total=500 * 1024**3, used=470 * 1024**3, free=30 * 1024**3
+    )
     with pytest.raises(RuntimeError, match="Yetersiz disk"):
         ensure_safe_target_root(local_dir, min_free_gb=60.0, disk_usage_fn=low_space)
 
-    enough_space = lambda _p: _DiskUsage(total=500 * 1024**3, used=390 * 1024**3, free=110 * 1024**3)
-    info = ensure_safe_target_root(local_dir, min_free_gb=60.0, disk_usage_fn=enough_space)
+    enough_space = lambda _p: _DiskUsage(
+        total=500 * 1024**3, used=390 * 1024**3, free=110 * 1024**3
+    )
+    info = ensure_safe_target_root(
+        local_dir, min_free_gb=60.0, disk_usage_fn=enough_space
+    )
     assert info["outside_onedrive"] is True
     assert info["free_gb"] == 110.0
 
 
-def test_safe_extract_zip_rejects_traversal_and_corrupt_crc_and_tracks_counts(tmp_path: Path) -> None:
+def test_safe_extract_zip_rejects_traversal_and_corrupt_crc_and_tracks_counts(
+    tmp_path: Path,
+) -> None:
     # 1. Valid archive with RDD2022 country structure
     valid_zip = tmp_path / "valid.zip"
     with zipfile.ZipFile(valid_zip, "w", compression=zipfile.ZIP_DEFLATED) as zf:
@@ -110,7 +118,9 @@ def test_download_file_already_verified_and_md5_guard(tmp_path: Path) -> None:
         )
 
 
-def test_extract_nested_country_zips_unpacks_and_moves_inner_archives(tmp_path: Path) -> None:
+def test_extract_nested_country_zips_unpacks_and_moves_inner_archives(
+    tmp_path: Path,
+) -> None:
     extract_dir = tmp_path / "extracted"
     inner_dir = extract_dir / "RDD2022"
     inner_dir.mkdir(parents=True)

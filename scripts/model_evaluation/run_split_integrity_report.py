@@ -47,7 +47,10 @@ def build_split_integrity_payload(
         if candidate.is_file():
             prep_summary = json.loads(candidate.read_text(encoding="utf-8"))
     elif audit_payload.get("found_data_yamls"):
-        candidate = Path(audit_payload["found_data_yamls"][0]).parent / "preparation_summary.json"
+        candidate = (
+            Path(audit_payload["found_data_yamls"][0]).parent
+            / "preparation_summary.json"
+        )
         if candidate.is_file():
             prep_summary = json.loads(candidate.read_text(encoding="utf-8"))
 
@@ -70,7 +73,11 @@ def build_split_integrity_payload(
                 "policy": "Benzer görseller otomatik silinmez; manuel inceleme adayı olarak raporlanır.",
             },
             "capture_group_isolation": {
-                "supported_sources": ["xml_metadata", "subdirectory", "filename_prefix"],
+                "supported_sources": [
+                    "xml_metadata",
+                    "subdirectory",
+                    "filename_prefix",
+                ],
                 "fallback_when_absent": "Tekil SHA256 birim bölünmesi + SHA256/dHash sızıntı raporu.",
             },
             "unmapped_class_policy": {
@@ -194,7 +201,9 @@ def write_split_integrity_reports(
     json_path = out_dir / "split_integrity_report.json"
     md_path = out_dir / "split_integrity_report.md"
 
-    json_path.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    json_path.write_text(
+        json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
     md_path.write_text(render_split_integrity_markdown(payload), encoding="utf-8")
     return json_path, md_path
 
@@ -204,8 +213,15 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="RoadGuard A6.2.1 split güvenilirliği raporu oluşturucu.",
     )
-    parser.add_argument("--data", type=Path, default=None, help="Opsiyonel data.yaml yolu.")
-    parser.add_argument("--summary", type=Path, default=None, help="Opsiyonel preparation_summary.json yolu.")
+    parser.add_argument(
+        "--data", type=Path, default=None, help="Opsiyonel data.yaml yolu."
+    )
+    parser.add_argument(
+        "--summary",
+        type=Path,
+        default=None,
+        help="Opsiyonel preparation_summary.json yolu.",
+    )
     parser.add_argument(
         "--output-dir",
         type=Path,
@@ -218,7 +234,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         default=DEFAULT_PHASH_THRESHOLD,
         help=f"dHash Hamming mesafe eşiği (varsayılan: {DEFAULT_PHASH_THRESHOLD}).",
     )
-    parser.add_argument("--no-phash", action="store_true", help="dHash taramasını kapatır.")
+    parser.add_argument(
+        "--no-phash", action="store_true", help="dHash taramasını kapatır."
+    )
     return parser.parse_args(argv)
 
 

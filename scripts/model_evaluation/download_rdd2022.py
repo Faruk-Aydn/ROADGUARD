@@ -90,7 +90,9 @@ def fetch_figshare_article_metadata(
     }
 
 
-def compute_md5_and_size(path: Path, *, chunk_size: int = 4 * 1024 * 1024) -> tuple[str, int]:
+def compute_md5_and_size(
+    path: Path, *, chunk_size: int = 4 * 1024 * 1024
+) -> tuple[str, int]:
     """Compute MD5 hex digest and exact byte size in streaming mode."""
     md5 = hashlib.md5()
     total = 0
@@ -121,7 +123,10 @@ def download_file_with_resume(
         size_ok = expected_size is None or actual_size == expected_size
         md5_ok = expected_md5 is None or actual_md5.lower() == expected_md5.lower()
         if size_ok and md5_ok:
-            print(f"[SKIP] {dest_path.name} zaten doğrulanmış ({actual_size} B, md5={actual_md5}).", flush=True)
+            print(
+                f"[SKIP] {dest_path.name} zaten doğrulanmış ({actual_size} B, md5={actual_md5}).",
+                flush=True,
+            )
             return {
                 "file": dest_path.name,
                 "path": str(dest_path),
@@ -252,7 +257,9 @@ def _validate_zip_member_relpath(raw_name: str, extract_root: Path) -> Path:
     try:
         target.relative_to(resolved_root)
     except ValueError as exc:
-        raise ValueError(f"Arşiv yolu hedef dizin dışına taşıyor: {raw_name!r}") from exc
+        raise ValueError(
+            f"Arşiv yolu hedef dizin dışına taşıyor: {raw_name!r}"
+        ) from exc
     return target
 
 
@@ -265,7 +272,9 @@ def verify_zip_integrity(zip_path: Path) -> dict[str, Any]:
         infos = zf.infolist()
         bad_member = zf.testzip()
         if bad_member is not None:
-            raise zipfile.BadZipFile(f"ZIP CRC bütünlük hatası tespit edildi: {bad_member}")
+            raise zipfile.BadZipFile(
+                f"ZIP CRC bütünlük hatası tespit edildi: {bad_member}"
+            )
 
         file_infos = [info for info in infos if not info.is_dir()]
         dir_count = len(infos) - len(file_infos)
@@ -402,7 +411,9 @@ def extract_nested_country_zips(
         elif dest_zip.stat().st_size == inner_zip.stat().st_size:
             inner_zip.unlink()
         else:
-            raise FileExistsError(f"Hedef ülke arşivi farklı boyutta zaten mevcut: {dest_zip}")
+            raise FileExistsError(
+                f"Hedef ülke arşivi farklı boyutta zaten mevcut: {dest_zip}"
+            )
 
         stats["archived_zip_path"] = str(dest_zip)
         nested_reports.append({"archive": inner_zip.name, **stats})
@@ -494,11 +505,21 @@ def run_rdd2022_download_and_extract(
             "disk_after_extract_free_gb": round(disk_after_ext.free / (1024**3), 2),
             "outer_archive": outer_stats,
             "nested_country_archives": nested_stats,
-            "total_files": nested_stats["total_files"] if nested_stats["nested_zip_count"] > 0 else outer_stats["total_files"],
-            "image_files": nested_stats["image_files"] if nested_stats["nested_zip_count"] > 0 else outer_stats["image_files"],
-            "xml_files": nested_stats["xml_files"] if nested_stats["nested_zip_count"] > 0 else outer_stats["xml_files"],
-            "by_split_tag": nested_stats["by_split_tag"] if nested_stats["nested_zip_count"] > 0 else outer_stats["by_split_tag"],
-            "by_country_and_split": nested_stats["by_country_and_split"] if nested_stats["nested_zip_count"] > 0 else outer_stats["by_country_and_split"],
+            "total_files": nested_stats["total_files"]
+            if nested_stats["nested_zip_count"] > 0
+            else outer_stats["total_files"],
+            "image_files": nested_stats["image_files"]
+            if nested_stats["nested_zip_count"] > 0
+            else outer_stats["image_files"],
+            "xml_files": nested_stats["xml_files"]
+            if nested_stats["nested_zip_count"] > 0
+            else outer_stats["xml_files"],
+            "by_split_tag": nested_stats["by_split_tag"]
+            if nested_stats["nested_zip_count"] > 0
+            else outer_stats["by_split_tag"],
+            "by_country_and_split": nested_stats["by_country_and_split"]
+            if nested_stats["nested_zip_count"] > 0
+            else outer_stats["by_country_and_split"],
         }
         (raw_dir / "extraction_stats.json").write_text(
             json.dumps(extraction_stats, indent=2, ensure_ascii=False) + "\n",

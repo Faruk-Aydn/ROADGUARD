@@ -191,7 +191,9 @@ def _find_phash_candidates(
     return total_count, tuple(collected)
 
 
-def _compare_roadguard_classes(class_names: dict[int, str]) -> tuple[bool, tuple[str, ...]]:
+def _compare_roadguard_classes(
+    class_names: dict[int, str],
+) -> tuple[bool, tuple[str, ...]]:
     """Verify exact ID-to-name alignment against RoadGuard's 4 canonical classes."""
     details: list[str] = []
     for cid, expected_name in EXPECTED_ROADGUARD_CLASSES.items():
@@ -237,16 +239,22 @@ def _infer_labels_dir(images_dir: Path) -> Path:
 
 def _collect_images(split_path: Path) -> list[Path]:
     if split_path.is_file() and split_path.suffix.lower() == ".txt":
-        lines = [line.strip() for line in split_path.read_text(encoding="utf-8").splitlines()]
+        lines = [
+            line.strip() for line in split_path.read_text(encoding="utf-8").splitlines()
+        ]
         return [Path(line) for line in lines if line]
     if not split_path.is_dir():
         return []
     return sorted(
-        p for p in split_path.rglob("*") if p.is_file() and p.suffix.lower() in IMAGE_EXTENSIONS
+        p
+        for p in split_path.rglob("*")
+        if p.is_file() and p.suffix.lower() in IMAGE_EXTENSIONS
     )
 
 
-def _label_path_for_image(image_path: Path, images_root: Path, labels_root: Path) -> Path:
+def _label_path_for_image(
+    image_path: Path, images_root: Path, labels_root: Path
+) -> Path:
     try:
         rel = image_path.relative_to(images_root)
         return (labels_root / rel).with_suffix(".txt")
@@ -288,7 +296,9 @@ def audit_yolo_dataset(
 
     class_names = _parse_class_names(raw_cfg.get("names"))
     valid_class_ids = set(class_names.keys())
-    roadguard_class_match, class_mismatch_details = _compare_roadguard_classes(class_names)
+    roadguard_class_match, class_mismatch_details = _compare_roadguard_classes(
+        class_names
+    )
 
     split_reports: list[SplitAuditStats] = []
     hashes_by_split: dict[str, set[str]] = {}
@@ -299,7 +309,11 @@ def audit_yolo_dataset(
         raw_split = raw_cfg.get(split_name)
         if not raw_split:
             continue
-        if split_name == "test" and "internal_test" in raw_cfg and raw_cfg["internal_test"]:
+        if (
+            split_name == "test"
+            and "internal_test" in raw_cfg
+            and raw_cfg["internal_test"]
+        ):
             continue
 
         split_images_dir = _resolve_split_dir(dataset_root, str(raw_split))
@@ -363,12 +377,16 @@ def audit_yolo_dataset(
                 missing_labels += 1
                 if len(issues) < max_issues:
                     issues.append(
-                        LabelIssue(split_name, str(lbl_path), None, "Etiket dosyası eksik")
+                        LabelIssue(
+                            split_name, str(lbl_path), None, "Etiket dosyası eksik"
+                        )
                     )
                 continue
 
             label_file_count += 1
-            raw_lines = lbl_path.read_text(encoding="utf-8", errors="replace").splitlines()
+            raw_lines = lbl_path.read_text(
+                encoding="utf-8", errors="replace"
+            ).splitlines()
             non_empty_lines = [line.strip() for line in raw_lines if line.strip()]
             if not non_empty_lines:
                 empty_labels += 1
@@ -384,7 +402,12 @@ def audit_yolo_dataset(
                     corrupt_lines += 1
                     if len(issues) < max_issues:
                         issues.append(
-                            LabelIssue(split_name, str(lbl_path), line_idx, "5 sütun bekleniyor")
+                            LabelIssue(
+                                split_name,
+                                str(lbl_path),
+                                line_idx,
+                                "5 sütun bekleniyor",
+                            )
                         )
                     continue
                 try:
@@ -394,7 +417,12 @@ def audit_yolo_dataset(
                     corrupt_lines += 1
                     if len(issues) < max_issues:
                         issues.append(
-                            LabelIssue(split_name, str(lbl_path), line_idx, "Sayısal format bozuk")
+                            LabelIssue(
+                                split_name,
+                                str(lbl_path),
+                                line_idx,
+                                "Sayısal format bozuk",
+                            )
                         )
                     continue
 
@@ -402,11 +430,21 @@ def audit_yolo_dataset(
                     corrupt_lines += 1
                     if len(issues) < max_issues:
                         issues.append(
-                            LabelIssue(split_name, str(lbl_path), line_idx, f"Geçersiz sınıf: {cid}")
+                            LabelIssue(
+                                split_name,
+                                str(lbl_path),
+                                line_idx,
+                                f"Geçersiz sınıf: {cid}",
+                            )
                         )
                     continue
 
-                if not (0.0 <= xc <= 1.0 and 0.0 <= yc <= 1.0 and 0.0 < bw <= 1.0 and 0.0 < bh <= 1.0):
+                if not (
+                    0.0 <= xc <= 1.0
+                    and 0.0 <= yc <= 1.0
+                    and 0.0 < bw <= 1.0
+                    and 0.0 < bh <= 1.0
+                ):
                     corrupt_lines += 1
                     if len(issues) < max_issues:
                         issues.append(
@@ -482,11 +520,15 @@ def audit_yolo_dataset(
     nonzero_counts = [cnt for cnt in combined_box_counts.values() if cnt > 0]
     imbalance_ratio: float | None = None
     if len(nonzero_counts) >= 2:
-        imbalance_ratio = round(max(combined_box_counts.values()) / max(1, min(nonzero_counts)), 2)
+        imbalance_ratio = round(
+            max(combined_box_counts.values()) / max(1, min(nonzero_counts)), 2
+        )
 
     pothole_share: float | None = None
     if total_boxes > 0:
-        pothole_ids = [cid for cid, name in class_names.items() if name.lower() == "pothole"]
+        pothole_ids = [
+            cid for cid, name in class_names.items() if name.lower() == "pothole"
+        ]
         if pothole_ids:
             pothole_boxes = sum(combined_box_counts[cid] for cid in pothole_ids)
             pothole_share = round(pothole_boxes / total_boxes, 4)
@@ -537,7 +579,11 @@ def audit_workspace_datasets(
             "checked_directories": [str(Path(data_yaml_path).resolve().parent)],
             "found_data_yamls": [report.data_yaml_path],
             "expected_roadguard_classes": EXPECTED_ROADGUARD_CLASSES,
-            "phash_config": {"enabled": enable_phash, "threshold": phash_threshold, "algorithm": "dhash_64"},
+            "phash_config": {
+                "enabled": enable_phash,
+                "threshold": phash_threshold,
+                "algorithm": "dhash_64",
+            },
             "audit": asdict(report),
             "notes": [
                 "Denetim gerçek data.yaml dosyası ve disk üzerindeki görsel/etiket dosyalarıyla çalıştırıldı."
@@ -557,7 +603,11 @@ def audit_workspace_datasets(
             "checked_directories": [str(d) for d in search_dirs],
             "found_data_yamls": [],
             "expected_roadguard_classes": EXPECTED_ROADGUARD_CLASSES,
-            "phash_config": {"enabled": enable_phash, "threshold": phash_threshold, "algorithm": "dhash_64"},
+            "phash_config": {
+                "enabled": enable_phash,
+                "threshold": phash_threshold,
+                "algorithm": "dhash_64",
+            },
             "audit": None,
             "notes": [
                 "Çalışma alanında YOLO formatlı etiketli RDD2022 veri seti (data.yaml) bulunmadı.",
@@ -573,11 +623,11 @@ def audit_workspace_datasets(
         phash_threshold=phash_threshold,
         enable_phash=enable_phash,
     )
-    notes = [
-        f"Bulunan data.yaml dosyalarından ilki denetlendi: {selected_yaml}"
-    ]
+    notes = [f"Bulunan data.yaml dosyalarından ilki denetlendi: {selected_yaml}"]
     if len(found_yamls) > 1:
-        notes.append(f"Ek data.yaml dosyaları tespit edildi ({len(found_yamls)} adet); yalnızca ilki raporlandı.")
+        notes.append(
+            f"Ek data.yaml dosyaları tespit edildi ({len(found_yamls)} adet); yalnızca ilki raporlandı."
+        )
 
     return {
         "status": "audited",
@@ -585,7 +635,11 @@ def audit_workspace_datasets(
         "checked_directories": [str(d) for d in search_dirs],
         "found_data_yamls": [str(p) for p in found_yamls],
         "expected_roadguard_classes": EXPECTED_ROADGUARD_CLASSES,
-        "phash_config": {"enabled": enable_phash, "threshold": phash_threshold, "algorithm": "dhash_64"},
+        "phash_config": {
+            "enabled": enable_phash,
+            "threshold": phash_threshold,
+            "algorithm": "dhash_64",
+        },
         "audit": asdict(report),
         "notes": notes,
     }
@@ -612,7 +666,9 @@ def render_dataset_audit_markdown(payload: dict[str, Any]) -> str:
         lines.append(f"- **Taranan Dizin:** `{directory}`")
 
     lines.append("- **Beklenen RoadGuard Sınıfları:**")
-    for cid, name in sorted(payload.get("expected_roadguard_classes", {}).items(), key=lambda x: int(x[0])):
+    for cid, name in sorted(
+        payload.get("expected_roadguard_classes", {}).items(), key=lambda x: int(x[0])
+    ):
         lines.append(f"  - `{cid}`: `{name}`")
 
     audit = payload.get("audit")
@@ -727,6 +783,8 @@ def write_dataset_audit_reports(
     json_path = out_dir / "dataset_audit_report.json"
     md_path = out_dir / "dataset_audit_report.md"
 
-    json_path.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    json_path.write_text(
+        json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
     md_path.write_text(render_dataset_audit_markdown(payload), encoding="utf-8")
     return json_path, md_path

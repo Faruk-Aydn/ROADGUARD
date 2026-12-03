@@ -72,10 +72,14 @@ def box_iou_matrix(boxes_a: np.ndarray, boxes_b: np.ndarray) -> np.ndarray:
     area_a = np.maximum(0.0, ax2 - ax1) * np.maximum(0.0, ay2 - ay1)
     area_b = np.maximum(0.0, bx2 - bx1) * np.maximum(0.0, by2 - by1)
     union = area_a + area_b.T - inter_area
-    return np.where(union > 0.0, inter_area / np.maximum(union, 1e-8), 0.0).astype(np.float32)
+    return np.where(union > 0.0, inter_area / np.maximum(union, 1e-8), 0.0).astype(
+        np.float32
+    )
 
 
-def load_yolo_gt_boxes(label_path: Path) -> list[tuple[int, tuple[float, float, float, float]]]:
+def load_yolo_gt_boxes(
+    label_path: Path,
+) -> list[tuple[int, tuple[float, float, float, float]]]:
     """Load ground-truth normalized `(class_id, (x1, y1, x2, y2))` boxes from a YOLO `.txt` file."""
     if not label_path.is_file():
         return []
@@ -164,7 +168,13 @@ def match_predictions_for_image(
             gt_matched_by_prod[best_gt] = True
             prod_matched_gt[p_idx] = best_gt
             tp_records.append(
-                {"gt_idx": best_gt, "class_id": p_cls, "conf": p_conf, "iou": best_iou, "box": p_box}
+                {
+                    "gt_idx": best_gt,
+                    "class_id": p_cls,
+                    "conf": p_conf,
+                    "iou": best_iou,
+                    "box": p_box,
+                }
             )
 
     # Pass 2: Misclassifications (unmatched pred hitting unmatched GT of a different class) vs FP.
@@ -346,19 +356,32 @@ def run_val_evaluation(
 
     mp = round(float(box.mp), 4)
     mr = round(float(box.mr), 4)
-    save_dir = Path(metrics.save_dir) if getattr(metrics, "save_dir", None) is not None else None
+    save_dir = (
+        Path(metrics.save_dir)
+        if getattr(metrics, "save_dir", None) is not None
+        else None
+    )
     copied_plots: dict[str, str] = {}
 
     if copy_plots_prefix is not None and save_dir is not None and save_dir.is_dir():
         prefix = f"{copy_plots_prefix}_" if copy_plots_prefix else ""
         plot_map = {
-            "confusion_matrix": (save_dir / "confusion_matrix.png", reports_dir / f"{prefix}confusion_matrix.png"),
+            "confusion_matrix": (
+                save_dir / "confusion_matrix.png",
+                reports_dir / f"{prefix}confusion_matrix.png",
+            ),
             "normalized_confusion_matrix": (
                 save_dir / "confusion_matrix_normalized.png",
                 reports_dir / f"{prefix}normalized_confusion_matrix.png",
             ),
-            "pr_curve": (save_dir / "BoxPR_curve.png", reports_dir / f"{prefix}pr_curve.png"),
-            "f1_curve": (save_dir / "BoxF1_curve.png", reports_dir / f"{prefix}f1_curve.png"),
+            "pr_curve": (
+                save_dir / "BoxPR_curve.png",
+                reports_dir / f"{prefix}pr_curve.png",
+            ),
+            "f1_curve": (
+                save_dir / "BoxF1_curve.png",
+                reports_dir / f"{prefix}f1_curve.png",
+            ),
         }
         for key, (src_p, dst_p) in plot_map.items():
             copied = _copy_if_exists(src_p, dst_p)
@@ -372,7 +395,9 @@ def run_val_evaluation(
             if extra_pr:
                 copied_plots["precision_recall_curve"] = extra_pr
 
-    speed_ms = {k: round(float(v), 3) for k, v in dict(getattr(metrics, "speed", {})).items()}
+    speed_ms = {
+        k: round(float(v), 3) for k, v in dict(getattr(metrics, "speed", {})).items()
+    }
     return {
         "split": split,
         "conf": conf,
@@ -405,7 +430,9 @@ def _pearson_and_mae(a: np.ndarray, b: np.ndarray) -> tuple[float, float]:
     ac = a - float(np.mean(a))
     bc = b - float(np.mean(b))
     denom = float(np.sqrt(np.sum(ac * ac) * np.sum(bc * bc)))
-    corr = float(np.sum(ac * bc) / denom) if denom > 1e-8 else (1.0 if mae < 1e-6 else 0.0)
+    corr = (
+        float(np.sum(ac * bc) / denom) if denom > 1e-8 else (1.0 if mae < 1e-6 else 0.0)
+    )
     return mae, corr
 
 
@@ -451,7 +478,9 @@ def identify_high_risk_split_exclusions(
             pixel_cache[p_str] = _gray64_flat(Path(p_str))
         return pixel_cache[p_str]
 
-    def _high_risk_against(target_sp: str, ref_splits: tuple[str, ...]) -> tuple[set[str], int]:
+    def _high_risk_against(
+        target_sp: str, ref_splits: tuple[str, ...]
+    ) -> tuple[set[str], int]:
         excluded: set[str] = set()
         pair_count = 0
         tgt_list = split_items[target_sp]
@@ -465,14 +494,18 @@ def identify_high_risk_split_exclusions(
                     ref_item = ref_list[int(idx)]
                     if tgt["country"] != ref_item["country"]:
                         continue
-                    mae, corr = _pearson_and_mae(_get_pix(tgt["path"]), _get_pix(ref_item["path"]))
+                    mae, corr = _pearson_and_mae(
+                        _get_pix(tgt["path"]), _get_pix(ref_item["path"])
+                    )
                     if corr >= corr_threshold and mae <= mae_threshold:
                         pair_count += 1
                         excluded.add(tgt["path"])
         return excluded, pair_count
 
     val_excluded, val_high_risk_pairs = _high_risk_against("val", ("train",))
-    test_excluded, test_high_risk_pairs = _high_risk_against("internal_test", ("train", "val"))
+    test_excluded, test_high_risk_pairs = _high_risk_against(
+        "internal_test", ("train", "val")
+    )
 
     return {
         "criteria": {
@@ -487,14 +520,19 @@ def identify_high_risk_split_exclusions(
         "val_retained_total": len(split_items["val"]) - len(val_excluded),
         "val_high_risk_pairs_vs_train": val_high_risk_pairs,
         "val_excluded_paths": sorted(val_excluded),
-        "val_retained_paths": [x["path"] for x in split_items["val"] if x["path"] not in val_excluded],
+        "val_retained_paths": [
+            x["path"] for x in split_items["val"] if x["path"] not in val_excluded
+        ],
         "internal_test_original_total": len(split_items["internal_test"]),
         "internal_test_excluded_unique": len(test_excluded),
-        "internal_test_retained_total": len(split_items["internal_test"]) - len(test_excluded),
+        "internal_test_retained_total": len(split_items["internal_test"])
+        - len(test_excluded),
         "internal_test_high_risk_pairs_vs_train_or_val": test_high_risk_pairs,
         "internal_test_excluded_paths": sorted(test_excluded),
         "internal_test_retained_paths": [
-            x["path"] for x in split_items["internal_test"] if x["path"] not in test_excluded
+            x["path"]
+            for x in split_items["internal_test"]
+            if x["path"] not in test_excluded
         ],
     }
 
@@ -532,7 +570,9 @@ def write_leakage_sensitive_yaml(
     src_cfg = yaml.safe_load(source_yaml_path.read_text(encoding="utf-8"))
     val_txt = leakage_work_dir / "val_leakage_sensitive.txt"
     test_txt = leakage_work_dir / "internal_test_leakage_sensitive.txt"
-    val_txt.write_text("\n".join(exclusions["val_retained_paths"]) + "\n", encoding="utf-8")
+    val_txt.write_text(
+        "\n".join(exclusions["val_retained_paths"]) + "\n", encoding="utf-8"
+    )
     test_txt.write_text(
         "\n".join(exclusions["internal_test_retained_paths"]) + "\n",
         encoding="utf-8",
@@ -624,9 +664,7 @@ def run_validation_error_analysis(
 ) -> dict[str, Any]:
     """Run error triage on `validation` images and save sample failure/success visualizations."""
     totals = Counter()
-    per_class = {
-        cid: Counter() for cid in sorted(class_names)
-    }
+    per_class = {cid: Counter() for cid in sorted(class_names)}
     confusion_pairs: Counter[str] = Counter()
     size_stats: dict[str, Counter[str]] = defaultdict(Counter)
     crowd_stats: dict[str, Counter[str]] = defaultdict(Counter)
@@ -662,10 +700,21 @@ def run_validation_error_analysis(
             clses = res.boxes.cls.cpu().numpy().astype(int)
             for b_row, c_val, cls_id in zip(xyxyn, confs, clses, strict=True):
                 preds.append(
-                    (int(cls_id), float(c_val), (float(b_row[0]), float(b_row[1]), float(b_row[2]), float(b_row[3])))
+                    (
+                        int(cls_id),
+                        float(c_val),
+                        (
+                            float(b_row[0]),
+                            float(b_row[1]),
+                            float(b_row[2]),
+                            float(b_row[3]),
+                        ),
+                    )
                 )
 
-        matched = match_predictions_for_image(gt_boxes, preds, prod_conf=prod_conf, match_iou=0.50)
+        matched = match_predictions_for_image(
+            gt_boxes, preds, prod_conf=prod_conf, match_iou=0.50
+        )
 
         totals["images_evaluated"] += 1
         totals["gt_boxes"] += len(gt_boxes)
@@ -683,7 +732,11 @@ def run_validation_error_analysis(
         for g_idx, (cid, xyxy) in enumerate(gt_boxes):
             is_tp = matched["gt_matched_by_prod"][g_idx] and g_idx not in miscls_gts
             s_bucket = classify_size_bucket(xyxy)
-            c_bucket = "crowded_or_overlapping" if matched["crowded_flags"][g_idx] else "isolated"
+            c_bucket = (
+                "crowded_or_overlapping"
+                if matched["crowded_flags"][g_idx]
+                else "isolated"
+            )
 
             per_class[cid]["gt"] += 1
             size_stats[s_bucket]["gt"] += 1
@@ -712,7 +765,10 @@ def run_validation_error_analysis(
             cid = tp["class_id"]
             if len(matched["fp"]) == 0 and len(matched["missed_gt_indices"]) == 0:
                 score = tp["conf"]
-                if cid not in best_success_by_cls or score > best_success_by_cls[cid][0]:
+                if (
+                    cid not in best_success_by_cls
+                    or score > best_success_by_cls[cid][0]
+                ):
                     best_success_by_cls[cid] = (
                         score,
                         {
@@ -731,24 +787,29 @@ def run_validation_error_analysis(
         for cid in sorted(class_names):
             cls_misses = sum(1 for g_idx in miss_set if gt_boxes[g_idx][0] == cid)
             cls_fps = sum(1 for item in matched["fp"] if item["class_id"] == cid)
-            cls_miscls = sum(1 for item in matched["misclassifications"] if item["gt_class_id"] == cid)
+            cls_miscls = sum(
+                1
+                for item in matched["misclassifications"]
+                if item["gt_class_id"] == cid
+            )
             err_score = cls_misses * 3 + cls_miscls * 2 + cls_fps
             if err_score > 0 and (
-                cid not in worst_failure_by_cls or err_score > worst_failure_by_cls[cid][0]
+                cid not in worst_failure_by_cls
+                or err_score > worst_failure_by_cls[cid][0]
             ):
-                    worst_failure_by_cls[cid] = (
-                        err_score,
-                        {
-                            "kind": "failure",
-                            "class_name": class_names[cid],
-                            "image_name": img_path.name,
-                            "orig_bgr": orig_bgr,
-                            "gt_boxes": gt_boxes,
-                            "preds": preds,
-                            "mean_luma": round(mean_luma, 1),
-                            "note": f"misses={cls_misses}, miscls={cls_miscls}, fp={cls_fps}",
-                        },
-                    )
+                worst_failure_by_cls[cid] = (
+                    err_score,
+                    {
+                        "kind": "failure",
+                        "class_name": class_names[cid],
+                        "image_name": img_path.name,
+                        "orig_bgr": orig_bgr,
+                        "gt_boxes": gt_boxes,
+                        "preds": preds,
+                        "mean_luma": round(mean_luma, 1),
+                        "note": f"misses={cls_misses}, miscls={cls_miscls}, fp={cls_fps}",
+                    },
+                )
 
     if samples_dir.exists():
         shutil.rmtree(samples_dir)
@@ -796,7 +857,9 @@ def run_validation_error_analysis(
         "low_conf_threshold": low_conf,
         "match_iou": 0.50,
         "totals": dict(totals),
-        "per_class": {class_names[cid]: dict(per_class[cid]) for cid in sorted(class_names)},
+        "per_class": {
+            class_names[cid]: dict(per_class[cid]) for cid in sorted(class_names)
+        },
         "misclassification_pairs": dict(confusion_pairs.most_common()),
         "by_size_bucket": _finalize_bucket(size_stats),
         "by_crowd_bucket": _finalize_bucket(crowd_stats),
@@ -865,7 +928,9 @@ def run_full_a63_evaluation(
 
     inspection = inspect_model(weights_path, DEFAULT_CLASSES_CONFIG)
     if not inspection.weights_exists or not inspection.classes_match_config:
-        raise RuntimeError(f"A6.3.1 ön kontrol başarısız: weights_exists={inspection.weights_exists}")
+        raise RuntimeError(
+            f"A6.3.1 ön kontrol başarısız: weights_exists={inspection.weights_exists}"
+        )
 
     resolved_dev = resolve_device(device)
     model = YOLO(str(weights_path))
@@ -933,7 +998,10 @@ def run_full_a63_evaluation(
             copy_plots_prefix="internal_test",
             reports_dir=output_dir,
         )
-        print(f"[A6.3.2] Original InternalTest Std mAP50={orig_test_std['map50']}", flush=True)
+        print(
+            f"[A6.3.2] Original InternalTest Std mAP50={orig_test_std['map50']}",
+            flush=True,
+        )
         orig_test_prod = run_val_evaluation(
             model,
             data_yaml_path=eval_data_yaml,
@@ -972,12 +1040,18 @@ def run_full_a63_evaluation(
     if exclusions_cache_path.is_file():
         print("[A6.3.3] Loaded high-risk exclusions from stage cache.", flush=True)
         exclusions = json.loads(exclusions_cache_path.read_text(encoding="utf-8"))
-        sens_yaml = write_leakage_sensitive_yaml(data_yaml_path, leakage_work_dir, exclusions)
+        sens_yaml = write_leakage_sensitive_yaml(
+            data_yaml_path, leakage_work_dir, exclusions
+        )
     else:
         print("[A6.3.3] Identifying high-risk cross-split exclusions...", flush=True)
         exclusions = identify_high_risk_split_exclusions(data_yaml_path.parent)
-        sens_yaml = write_leakage_sensitive_yaml(data_yaml_path, leakage_work_dir, exclusions)
-        exclusions_cache_path.write_text(json.dumps(exclusions, indent=2), encoding="utf-8")
+        sens_yaml = write_leakage_sensitive_yaml(
+            data_yaml_path, leakage_work_dir, exclusions
+        )
+        exclusions_cache_path.write_text(
+            json.dumps(exclusions, indent=2), encoding="utf-8"
+        )
     print(
         f"[A6.3.3] Exclusions: val={exclusions['val_excluded_unique']}, "
         f"internal_test={exclusions['internal_test_excluded_unique']}",
@@ -1072,7 +1146,9 @@ def run_full_a63_evaluation(
         gc.collect()
 
     # A6.3.4: Visual Error Analysis on Original Validation
-    print("[A6.3.4] Running streaming error analysis on validation split...", flush=True)
+    print(
+        "[A6.3.4] Running streaming error analysis on validation split...", flush=True
+    )
     err_summary = run_validation_error_analysis(
         model,
         images_dir=data_yaml_path.parent / "images" / "val",
@@ -1107,9 +1183,7 @@ def run_full_a63_evaluation(
             "error_analysis_low_conf": 0.15,
         },
         "leakage_sensitive_exclusions": {
-            key: val
-            for key, val in exclusions.items()
-            if not key.endswith("_paths")
+            key: val for key, val in exclusions.items() if not key.endswith("_paths")
         },
     }
     (output_dir / "evaluation_config.json").write_text(
@@ -1160,7 +1234,9 @@ def run_full_a63_evaluation(
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Parse CLI options for A6.3 baseline evaluation."""
-    parser = argparse.ArgumentParser(description="RoadGuard A6.3 sıfır-eğitim baseline değerlendirmesi.")
+    parser = argparse.ArgumentParser(
+        description="RoadGuard A6.3 sıfır-eğitim baseline değerlendirmesi."
+    )
     parser.add_argument("--weights", type=Path, default=DEFAULT_WEIGHTS_PATH)
     parser.add_argument("--data", type=Path, default=DEFAULT_DATA_YAML)
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT_DIR)
@@ -1187,8 +1263,10 @@ def main(argv: list[str] | None = None) -> int:
     )
     ob = payload["original_baseline"]
     print(
-        "ORIG VAL STD mAP50=", ob["validation_standard"]["map50"],
-        "ORIG TEST STD mAP50=", ob["internal_test_standard"]["map50"],
+        "ORIG VAL STD mAP50=",
+        ob["validation_standard"]["map50"],
+        "ORIG TEST STD mAP50=",
+        ob["internal_test_standard"]["map50"],
     )
     return 0
 

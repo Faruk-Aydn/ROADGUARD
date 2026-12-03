@@ -124,7 +124,11 @@ def _default_yolo_loader(weights_path: Path) -> Any:
 def _ensure_labeled_split(data_yaml_path: Path, split: str) -> None:
     audit = audit_yolo_dataset(data_yaml_path)
     split_stats = next((s for s in audit.splits if s.split == split), None)
-    if split_stats is None or split_stats.image_count == 0 or split_stats.total_boxes == 0:
+    if (
+        split_stats is None
+        or split_stats.image_count == 0
+        or split_stats.total_boxes == 0
+    ):
         raise ValueError(
             f"'{split}' bölümü etiketli veri içermiyor ({data_yaml_path}). "
             "mAP ve recall yalnızca etiketli validation/test verisinden hesaplanabilir."

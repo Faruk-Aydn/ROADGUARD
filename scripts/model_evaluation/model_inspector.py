@@ -67,7 +67,9 @@ def inspect_model(
             architecture=None,
             parameter_count=None,
             layer_count=None,
-            class_names={i: name for i, name in enumerate(classes_cfg.expected_classes)},
+            class_names={
+                i: name for i, name in enumerate(classes_cfg.expected_classes)
+            },
             classes_match_config=False,
             checkpoint_license=None,
             checkpoint_date=None,
@@ -101,7 +103,9 @@ def inspect_model(
             classes_match = False
 
     param_count = (
-        int(sum(p.numel() for p in model_obj.parameters())) if model_obj is not None else None
+        int(sum(p.numel() for p in model_obj.parameters()))
+        if model_obj is not None
+        else None
     )
     layers_seq = getattr(model_obj, "model", None)
     layer_count = len(layers_seq) if layers_seq is not None else None
@@ -147,7 +151,9 @@ def inspect_model(
         classes_match_config=classes_match,
         checkpoint_license=str(ckpt.get("license")) if isinstance(ckpt, dict) else None,
         checkpoint_date=str(ckpt.get("date")) if isinstance(ckpt, dict) else None,
-        ultralytics_version=str(ckpt.get("version")) if isinstance(ckpt, dict) else None,
+        ultralytics_version=str(ckpt.get("version"))
+        if isinstance(ckpt, dict)
+        else None,
         train_args_summary=train_args_summary,
         train_metrics=train_metrics,
         runtime_config=pipeline_cfg.model_dump(),

@@ -19,9 +19,32 @@ def test_internal_test_requires_explicit_final_flag() -> None:
 
 def test_cli_rejects_missing_weights_and_guarded_split(tmp_path: Path) -> None:
     out = tmp_path / "out.json"
-    assert rvc.main(["--weights", str(tmp_path / "nope.pt"), "--label", "x", "--output", str(out)]) == 1
-    assert rvc.main(
-        ["--weights", str(tmp_path / "nope.pt"), "--label", "x", "--output", str(out),
-         "--split", "internal_test"]
-    ) == 1
+    assert (
+        rvc.main(
+            [
+                "--weights",
+                str(tmp_path / "nope.pt"),
+                "--label",
+                "x",
+                "--output",
+                str(out),
+            ]
+        )
+        == 1
+    )
+    assert (
+        rvc.main(
+            [
+                "--weights",
+                str(tmp_path / "nope.pt"),
+                "--label",
+                "x",
+                "--output",
+                str(out),
+                "--split",
+                "internal_test",
+            ]
+        )
+        == 1
+    )
     assert not out.exists()

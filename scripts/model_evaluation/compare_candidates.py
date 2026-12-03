@@ -124,7 +124,12 @@ def main(argv: list[str] | None = None) -> int:
     for item in args.candidate:
         name, path = item.split("=", 1)
         raw[name] = load_candidate(Path(path))
-    rows = {name: summarize(data) for name, data in raw.items()}
+    # Single-class specialists (e.g. pothole-only) are only meaningful as fusion members.
+    rows = {
+        name: summarize(data)
+        for name, data in raw.items()
+        if all(c in data["standard"] for c in CLASSES)
+    }
     for item in args.fusion:
         name, spec = item.split("=", 1)
         crack_member, pothole_member = spec.split(",")

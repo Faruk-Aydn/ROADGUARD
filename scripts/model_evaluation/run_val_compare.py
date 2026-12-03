@@ -102,7 +102,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--split", default="val")
     parser.add_argument("--final", action="store_true")
     parser.add_argument("--device", default="0")
-    parser.add_argument("--work-dir", type=Path, default=Path("C:/RoadGuardData/runs/eval"))
+    parser.add_argument(
+        "--work-dir", type=Path, default=Path("C:/RoadGuardData/runs/eval")
+    )
     return parser.parse_args(argv)
 
 
@@ -122,9 +124,13 @@ def main(argv: list[str] | None = None) -> int:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(result, indent=2, ensure_ascii=False), encoding="utf-8")
+    args.output.write_text(
+        json.dumps(result, indent=2, ensure_ascii=False), encoding="utf-8"
+    )
     for regime, data in result["regimes"].items():
-        per_class = ", ".join(f"{c['class_name']}={c['ap50']}" for c in data["per_class"])
+        per_class = ", ".join(
+            f"{c['class_name']}={c['ap50']}" for c in data["per_class"]
+        )
         print(
             f"[{regime}] P={data['precision']} R={data['recall']} mAP50={data['map50']} "
             f"mAP50-95={data['map50_95']} | AP50: {per_class}"

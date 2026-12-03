@@ -99,7 +99,9 @@ def test_inspect_real_model_and_missing_weights(tmp_path: Path) -> None:
     assert missing_report.parameter_count is None
 
 
-def test_dataset_audit_counts_corrupt_labels_and_detects_leakage(tmp_path: Path) -> None:
+def test_dataset_audit_counts_corrupt_labels_and_detects_leakage(
+    tmp_path: Path,
+) -> None:
     yaml_path = _create_yolo_dataset(tmp_path / "ds_leak", include_leak=True)
     report = audit_yolo_dataset(yaml_path)
 
@@ -125,10 +127,10 @@ def test_extract_confusion_counts_and_confidence_sweep(tmp_path: Path) -> None:
     mat = np.array(
         [
             [10, 1, 0, 0, 2],  # class 0 pred: TP=10, FP=3
-            [0, 8, 0, 1, 1],   # class 1 pred: TP=8, FP=2
-            [0, 0, 5, 0, 0],   # class 2 pred: TP=5, FP=0
-            [0, 0, 0, 6, 4],   # class 3 (pothole) pred: TP=6, FP=4
-            [1, 2, 1, 5, 0],   # missed GT -> background: FN(3)=5+1=6
+            [0, 8, 0, 1, 1],  # class 1 pred: TP=8, FP=2
+            [0, 0, 5, 0, 0],  # class 2 pred: TP=5, FP=0
+            [0, 0, 0, 6, 4],  # class 3 (pothole) pred: TP=6, FP=4
+            [1, 2, 1, 5, 0],  # missed GT -> background: FN(3)=5+1=6
         ],
         dtype=np.int64,
     )
@@ -155,7 +157,12 @@ def test_extract_confusion_counts_and_confidence_sweep(tmp_path: Path) -> None:
 
         def class_result(self, idx: int) -> tuple[float, float, float, float]:
             base = self.mp - idx * 0.02
-            return (max(0.0, base), max(0.0, self.mr - idx * 0.03), self.map50, self.map)
+            return (
+                max(0.0, base),
+                max(0.0, self.mr - idx * 0.03),
+                self.map50,
+                self.map,
+            )
 
     class _FakeYoloValModel:
         def __init__(self) -> None:
@@ -173,7 +180,9 @@ def test_extract_confusion_counts_and_confidence_sweep(tmp_path: Path) -> None:
                 (save_dir / "BoxPR_curve.png").write_bytes(b"png")
             return SimpleNamespace(
                 names=names,
-                box=_FakeBox(mp=0.5 + conf * 0.4, mr=0.8 - conf * 0.5, map50=0.65, map=0.35),
+                box=_FakeBox(
+                    mp=0.5 + conf * 0.4, mr=0.8 - conf * 0.5, map50=0.65, map=0.35
+                ),
                 confusion_matrix=SimpleNamespace(matrix=mat),
                 save_dir=save_dir,
             )
@@ -281,4 +290,9 @@ def test_report_generation_and_cli_without_dataset_produces_no_fake_metrics(
     )
     j2, m2 = write_evaluation_reports(tmp_path / "out2", payload_with_gpu)
     assert "RTX 3050" in m2.read_text(encoding="utf-8")
-    assert json.loads(j2.read_text(encoding="utf-8"))["gpu_benchmark"]["benchmarks"][0]["imgsz"] == 640
+    assert (
+        json.loads(j2.read_text(encoding="utf-8"))["gpu_benchmark"]["benchmarks"][0][
+            "imgsz"
+        ]
+        == 640
+    )
