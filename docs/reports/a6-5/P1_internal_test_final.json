@@ -1,0 +1,88 @@
+{
+  "label": "P1_internal_test_final",
+  "weights": "models\\weights\\pothole-specialist-p1.pt",
+  "weights_sha256": "ecb63d30fb3497fe05ae4947105b145672773db422dfac3c2ffc1c5ec12fdaba",
+  "split": "test",
+  "evaluated_at_utc": "2026-12-04T15:09:07.936361+00:00",
+  "protocol": {
+    "imgsz": 640,
+    "iou": 0.45,
+    "batch": 8
+  },
+  "regimes": {
+    "standard": {
+      "split": "test",
+      "conf": 0.001,
+      "iou": 0.45,
+      "imgsz": 640,
+      "batch": 8,
+      "device": "0",
+      "precision": 0.4262,
+      "recall": 0.3568,
+      "f1": 0.3884,
+      "map50": 0.3351,
+      "map50_95": 0.1328,
+      "total_tp": 701,
+      "total_fp": 36039,
+      "total_fn": 137,
+      "speed_ms": {
+        "preprocess": 1.56,
+        "inference": 15.387,
+        "loss": 0.002,
+        "postprocess": 2.197
+      },
+      "per_class": [
+        {
+          "class_id": 0,
+          "class_name": "pothole",
+          "precision": 0.4262,
+          "recall": 0.3568,
+          "f1": 0.3884,
+          "ap50": 0.3351,
+          "ap50_95": 0.1328,
+          "tp": 701,
+          "fp": 36039,
+          "fn": 137
+        }
+      ],
+      "plots": {}
+    },
+    "production": {
+      "split": "test",
+      "conf": 0.35,
+      "iou": 0.45,
+      "imgsz": 640,
+      "batch": 8,
+      "device": "0",
+      "precision": 0.7422,
+      "recall": 0.1134,
+      "f1": 0.1967,
+      "map50": 0.1069,
+      "map50_95": 0.0559,
+      "total_tp": 95,
+      "total_fp": 33,
+      "total_fn": 743,
+      "speed_ms": {
+        "preprocess": 1.199,
+        "inference": 15.042,
+        "loss": 0.002,
+        "postprocess": 0.424
+      },
+      "per_class": [
+        {
+          "class_id": 0,
+          "class_name": "pothole",
+          "precision": 0.7422,
+          "recall": 0.1134,
+          "f1": 0.1967,
+          "ap50": 0.1069,
+          "ap50_95": 0.0559,
+          "tp": 95,
+          "fp": 33,
+          "fn": 743
+        }
+      ],
+      "plots": {}
+    }
+  }
+}

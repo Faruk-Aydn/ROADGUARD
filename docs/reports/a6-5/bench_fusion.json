@@ -1,0 +1,9 @@
+{
+  "video": "C:\\RoadGuardData\\runs\\eval\\bench_1280x720.avi",
+  "device": "cuda:0",
+  "frames": 200,
+  "avg_fps": 30.69,
+  "avg_inference_ms": 32.46,
+  "avg_total_ms": 32.58,
+  "events": 8
+}

@@ -1,0 +1,16 @@
+# Production fusion v1 (A6.5). Thresholds are F1-calibrated on the val split
+# (scripts/model_evaluation/tune_class_thresholds.py); see docs/reports/a6-5.
+#   cracks (baseline): F1-optimal 0.175-0.225  -> 0.20
+#   pothole (P1):      F1-optimal 0.10 (P 0.44) -> 0.15 (P 0.54, R 0.29, F1 0.377)
+# Member thresholds take precedence over the per-session confidence threshold.
+members:
+  - name: cracks-baseline
+    weights: models/weights/rdd2022-yolov8s.pt
+    classes_config: vision/configs/model_classes.yaml
+    use_classes: [longitudinal_crack, transverse_crack, alligator_crack]
+    min_confidence: 0.20
+  - name: pothole-specialist-p1
+    weights: models/weights/pothole-specialist-p1.pt
+    classes_config: vision/configs/model_classes_p1.yaml
+    use_classes: [pothole]
+    min_confidence: 0.15

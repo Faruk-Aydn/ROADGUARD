@@ -1,0 +1,88 @@
+{
+  "label": "P1_val",
+  "weights": "C:\\RoadGuardData\\runs\\finetune\\P1_pothole_specialist_640\\weights\\best.pt",
+  "weights_sha256": "7927d6d085542a8fe17ba7e80cf86a85e04f2f4583973767ad57db3d3b005b69",
+  "split": "val",
+  "evaluated_at_utc": "2026-12-03T18:47:15.672331+00:00",
+  "protocol": {
+    "imgsz": 640,
+    "iou": 0.45,
+    "batch": 8
+  },
+  "regimes": {
+    "standard": {
+      "split": "val",
+      "conf": 0.001,
+      "iou": 0.45,
+      "imgsz": 640,
+      "batch": 8,
+      "device": "0",
+      "precision": 0.4369,
+      "recall": 0.3744,
+      "f1": 0.4032,
+      "map50": 0.3636,
+      "map50_95": 0.1464,
+      "total_tp": 670,
+      "total_fp": 35567,
+      "total_fn": 142,
+      "speed_ms": {
+        "preprocess": 0.906,
+        "inference": 13.954,
+        "loss": 0.001,
+        "postprocess": 0.907
+      },
+      "per_class": [
+        {
+          "class_id": 0,
+          "class_name": "pothole",
+          "precision": 0.4369,
+          "recall": 0.3744,
+          "f1": 0.4032,
+          "ap50": 0.3636,
+          "ap50_95": 0.1464,
+          "tp": 670,
+          "fp": 35567,
+          "fn": 142
+        }
+      ],
+      "plots": {}
+    },
+    "production": {
+      "split": "val",
+      "conf": 0.35,
+      "iou": 0.45,
+      "imgsz": 640,
+      "batch": 8,
+      "device": "0",
+      "precision": 0.8496,
+      "recall": 0.1392,
+      "f1": 0.2392,
+      "map50": 0.1338,
+      "map50_95": 0.0706,
+      "total_tp": 113,
+      "total_fp": 20,
+      "total_fn": 699,
+      "speed_ms": {
+        "preprocess": 1.061,
+        "inference": 13.955,
+        "loss": 0.002,
+        "postprocess": 0.341
+      },
+      "per_class": [
+        {
+          "class_id": 0,
+          "class_name": "pothole",
+          "precision": 0.8496,
+          "recall": 0.1392,
+          "f1": 0.2392,
+          "ap50": 0.1338,
+          "ap50_95": 0.0706,
+          "tp": 113,
+          "fp": 20,
+          "fn": 699
+        }
+      ],
+      "plots": {}
+    }
+  }
+}

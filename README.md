@@ -72,17 +72,20 @@ Bu betik test veritabanını (`db-test`, port 5433, tmpfs) başlatır. Ardından
 
 ## Model
 
-| Ölçüt (RDD2022 validation, 4.641 görsel) | Değer |
-|---|---|
-| Baseline `rdd2022-yolov8s.pt`, mAP@50 | 0.480 |
-| Çatlak sınıfları AP@50 | 0.61–0.69 |
-| Çukur AP@50 | **0.002** (baseline'ın çukur sınıfı hatalı; bkz. A6.3) |
+Üretimde iki model sınıf bazlı birleştirilir (`VISION_FUSION_CONFIG_PATH=./vision/configs/fusion_v1.yaml`): çatlaklar baseline `rdd2022-yolov8s.pt`'den, çukur ise temiz RDD2022 D40 etiketleriyle eğitilen tek sınıf uzman modelden (`pothole-specialist-p1.pt`) gelir. Eşikler doğrulama kümesinde kalibre edilmiştir.
 
-Bu sorunu gidermek için ince ayar deneyleri yapılıyor (E1 tamamlandı, E2 sürüyor). Raporlar ve kararlar [docs/reports/a6-4/](docs/reports/a6-4/) altındadır. Tüm metrikler ölçülmüş değerlerdir; ölçülmemiş performans iddiası yoktur.
+| Ölçüt (RDD2022 internal_test, 4.641 görsel) | Baseline | **fusion_v1** |
+|---|---:|---:|
+| mAP@50 | 0.485 | **0.569** |
+| Çatlak AP@50 (boyuna / enine / timsah) | 0.62 / 0.63 / 0.69 | 0.62 / 0.63 / 0.69 |
+| Çukur AP@50 | 0.001 | **0.335** |
+| Uçtan uca hız (RTX 3050, 1280×720) | 56 FPS | **31 FPS** |
+
+Baseline'ın çukur sınıfı farklı RDD kodlarıyla eğitilmiş görünmektedir; analiz ve seçim süreci [docs/reports/a6-5/](docs/reports/a6-5/) altındadır. Ağırlıklar Git'e eklenmez; SHA256 değerleri `vision/configs/model_classes*.yaml` dosyalarında doğrulanır. Tüm metrikler ölçülmüş değerlerdir.
 
 ## Bilinen Sınırlamalar
 
-- **Çukur tespiti:** Üretimdeki baseline ağırlık çukurları güvenilir biçimde tespit edemez. İnce ayarlı model doğrulanıp devreye alınana kadar çukur sonuçları gösterim amaçlıdır.
+- **Çukur tespiti:** Uzman model çukurlarda yüksek kesinlik sağlar ancak recall sınırlıdır (seçilen eşikte yaklaşık 0.29); küçük/uzak çukurlar kaçabilir. Tespitler bakım personelinin incelemesi içindir.
 - **Konum:** Kamera kendi başına GPS sağlamaz. Konum; videoyla birlikte yüklenen GPX izinden (her tespit için video zamanına göre enterpolasyon), elle girilen koordinattan veya görselin EXIF verisinden gelir ve *yaklaşık araç konumudur* (kamera açısı/mesafe düzeltmesi yapılmaz). İzin kapsamadığı anlara ve konumsuz kayıtlara koordinat uydurulmaz; bunlar haritada değil, ayrı listede görünür.
 - **Canlı kamera:** Aynı anda tek kamera oturumu çalışabilir. Tespitler yaklaşık 15 saniyede bir veritabanına kaydedilir; bu nedenle beklenmedik bir kapanmada en fazla son birkaç saniyelik olay kaybolur.
 - **Derinlik ve alan:** Tek RGB görüntüden gerçek derinlik veya alan ölçülemez. Büyüklük puanı, bounding box'ın kareye oranından türetilen göreli bir değerdir.

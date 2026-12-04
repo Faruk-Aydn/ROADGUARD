@@ -10,7 +10,7 @@ from roadguard_vision.config import PipelineConfig
 from roadguard_vision.detectors.fusion import FusionDetector, load_fusion_config
 
 REPO = Path(__file__).resolve().parents[2]
-CONFIG = REPO / "vision" / "configs" / "fusion_interim_e1.yaml"
+CONFIG = REPO / "vision" / "configs" / "fusion_v1.yaml"
 SAMPLE = REPO / "data" / "samples" / "rdd2022_showcase.jpg"
 
 

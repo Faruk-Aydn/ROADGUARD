@@ -8,7 +8,7 @@ import { ErrorState } from "../../components/feedback/ErrorState";
 import { LoadingState } from "../../components/feedback/LoadingState";
 import { Button } from "../../components/ui/Button";
 import { Card, CardDescription, CardHeader, CardTitle } from "../../components/ui/Card";
-import { createAnalysis, listAnalyses, startLiveSession } from "../../services/apiClient";
+import { createAnalysis, getModelInfo, listAnalyses, startLiveSession } from "../../services/apiClient";
 import type { AnalysisSourceType, AnalysisStatusValue } from "../../types/analysis";
 import { AnalysisStatusBadge } from "./AnalysisStatusBadge";
 
@@ -118,6 +118,14 @@ export function AnalysesPage() {
   const [statusFilter, setStatusFilter] = useState<AnalysisStatusValue | "">("");
   const [typeFilter, setTypeFilter] = useState<AnalysisSourceType | "">("");
   const [pageIndex, setPageIndex] = useState(0);
+
+  const modelInfoQuery = useQuery({
+    queryKey: ["system", "model"],
+    queryFn: getModelInfo,
+    staleTime: 60_000,
+    retry: false,
+  });
+  const fusionMembers = modelInfoQuery.data?.fusion_members ?? [];
 
   const historyQuery = useQuery({
     queryKey: ["analyses", "list", statusFilter, typeFilter, pageIndex],
@@ -308,7 +316,11 @@ export function AnalysesPage() {
                 className="h-10 w-full rounded-lg border border-[var(--rg-border)] bg-white px-3 text-sm text-[var(--rg-text-primary)] outline-none focus:border-[var(--rg-blue)]"
               />
               <p className="mt-1.5 text-xs text-[var(--rg-text-secondary)]">
-                Varsayılan eşik 0.35. Düşük eşik daha fazla aday tespit döndürür.
+                {fusionMembers.length > 0
+                  ? `Model birleştirme etkin: kalibre eşikler kullanılır (${fusionMembers
+                      .map((m) => `${m.name} ≥ ${m.min_confidence ?? "bu değer"}`)
+                      .join(", ")}).`
+                  : "Varsayılan eşik 0.35. Düşük eşik daha fazla aday tespit döndürür."}
               </p>
             </div>
 

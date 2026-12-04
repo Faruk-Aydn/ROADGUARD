@@ -1,0 +1,12 @@
+# P1 single-class pothole specialist (A6.5), trained on clean RDD2022 D40 labels with hard
+# negatives at 640 px. Source: C:/RoadGuardData/runs/finetune/P1_pothole_specialist_640
+# best.pt (sha256 7927d6d0...), optimizer state stripped for deployment.
+model_id: roadguard/pothole-specialist-p1
+weights_sha256: ecb63d30fb3497fe05ae4947105b145672773db422dfac3c2ffc1c5ec12fdaba
+class_subset: true
+
+expected_classes:
+  - pothole
+
+mapping:
+  pothole: {damage_type: POTHOLE, rdd_code: D40}
