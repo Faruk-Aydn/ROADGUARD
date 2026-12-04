@@ -1,0 +1,12 @@
+{
+  "model": "models/weights/pothole-specialist-p1.pt (trained at imgsz 640)",
+  "split": "pothole_specialist val (4641 images, 812 pothole boxes)",
+  "protocol": "conf 0.001, iou 0.45, batch 4, RTX 3050 4GB",
+  "results": {
+    "imgsz=640 tta=False": {"ap50": 0.3636, "ap50_95": 0.1464, "ms_per_img": 15.8},
+    "imgsz=800 tta=False": {"ap50": 0.3392, "ap50_95": 0.1297, "ms_per_img": 24.3},
+    "imgsz=960 tta=False": {"ap50": 0.2941, "ap50_95": 0.1137, "ms_per_img": 33.6},
+    "imgsz=640 tta=True":  {"ap50": 0.3891, "ap50_95": 0.1592, "ms_per_img": 37.3}
+  },
+  "conclusion": "Raising inference resolution without retraining hurts (model trained at 640). TTA gives +0.025 AP50 at ~2.4x cost: candidate only for offline upload analysis, not live camera. Real gains need retraining at higher resolution / larger model (scripts/training/package_for_cloud.py)."
+}
