@@ -12,7 +12,7 @@ def test_demo_points_are_deterministic_clustered_and_near_center() -> None:
     assert len(a) == 24 and len(set(a)) == 24
     assert all(haversine_m(*DEFAULT_CENTER, *p) < 4_100 for p in a)
     # Points sharing a spot (i, i+6) are within the jitter box -> recurrence candidates.
-    assert all(haversine_m(*a[i], *a[i + 6]) < 80 for i in range(18))
+    assert all(haversine_m(*a[i], *a[i + 6]) < 15 for i in range(18))
 
 
 def test_pick_images_prefers_labelled_damage(tmp_path: Path) -> None:

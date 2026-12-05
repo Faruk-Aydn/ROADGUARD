@@ -331,7 +331,7 @@ export function AnalysisDetailPage() {
                     description="Analiz tamamlandı ancak seçilen güven eşiği üzerinde bir yol hasarı bulunmadı."
                   />
                 ) : (
-                  <div className="overflow-x-auto">
+                  <div className="relative overflow-x-auto">
                     <table className="w-full min-w-[700px] text-left text-sm">
                       <thead>
                         <tr className="border-b border-[var(--rg-border)] text-xs font-semibold text-[var(--rg-text-secondary)]">

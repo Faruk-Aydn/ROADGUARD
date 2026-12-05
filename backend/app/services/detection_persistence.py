@@ -34,7 +34,6 @@ from app.services.vision_adapter import VisionExecutionResult
 logger = logging.getLogger(__name__)
 
 
-
 def _event_location(
     event: DamageEvent, session: AnalysisSession
 ) -> tuple[float | None, float | None]:
@@ -48,6 +47,7 @@ def _event_location(
         located = location_at(session.gps_track, event.video_position_ms / 1000.0)
         return located if located is not None else (None, None)
     return session.latitude, session.longitude
+
 
 @dataclass(frozen=True, slots=True)
 class PersistenceResult:
@@ -197,7 +197,8 @@ class DetectionPersistenceService:
             "longitude": _event_location(event, session)[1],
             "detected_at": event.detected_at_utc,
             "source_type": mapped_source,
-            "source_name": event.source_name[:255],
+            # User-facing upload name (session); the event carries the storage file name.
+            "source_name": (session.source_name or event.source_name)[:255],
             "model_version_id": session.model_version_id,
             "status": DetectionStatus.PENDING.value,
         }

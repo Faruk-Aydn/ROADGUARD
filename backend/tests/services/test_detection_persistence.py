@@ -188,6 +188,13 @@ def test_persists_image_video_demo_batches_with_evidence_and_history(
         assert res_img.inserted_count == 3
         assert res_img.duplicate_count == 0
         assert len(res_img.detection_ids) == 3
+        # Detections carry the user-facing upload name, not the storage file name.
+        names = (
+            db.execute(select(Detection.source_name).where(Detection.session_id == img_sess.id))
+            .scalars()
+            .all()
+        )
+        assert set(names) == {"img.png"}
 
         vid_sess = _create_session(db, "VIDEO", "vid.avi")
         vid_ev_root = storage.storage_root / "evidence" / f"s{vid_sess.id}"
@@ -233,11 +240,15 @@ def test_persists_image_video_demo_batches_with_evidence_and_history(
         assert "\\" not in ev_row.annotated_image_path
         assert storage.resolve_relative_path(ev_row.thumbnail_path).is_file()
 
-        hist_rows = db.execute(
-            select(DetectionStatusHistory).where(
-                DetectionStatusHistory.detection_id == first_det.id
+        hist_rows = (
+            db.execute(
+                select(DetectionStatusHistory).where(
+                    DetectionStatusHistory.detection_id == first_det.id
+                )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         assert len(hist_rows) == 1
         assert hist_rows[0].entry_type == StatusHistoryEntryType.STATUS_CHANGE.value
         assert hist_rows[0].old_status is None

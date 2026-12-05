@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, Download, ImageOff, MapPinOff } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 
 import { FilterBar } from "../../components/data/FilterBar";
 import { EmptyState } from "../../components/feedback/EmptyState";
@@ -41,6 +41,7 @@ const GPS_OPTIONS = [
 ];
 
 export function DetectionsPage() {
+  const navigate = useNavigate();
   const { filters, setFilters, apiFilters, hasGps, searchParams, setParam } =
     useDetectionFilters();
   const page = Math.max(1, Number(searchParams.get("page") ?? "1") || 1);
@@ -153,7 +154,7 @@ export function DetectionsPage() {
           </div>
         )}
         {listQuery.data && listQuery.data.items.length > 0 && (
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table className="w-full min-w-[960px] text-left text-[13px]">
               <thead className="border-b border-[var(--rg-border)] bg-[var(--rg-bg)] text-xs text-[var(--rg-text-secondary)]">
                 <tr>
@@ -169,7 +170,14 @@ export function DetectionsPage() {
               </thead>
               <tbody className="divide-y divide-[var(--rg-border)]">
                 {listQuery.data.items.map((d) => (
-                  <tr key={d.id} className="hover:bg-slate-50/70">
+                  <tr
+                    key={d.id}
+                    className="cursor-pointer hover:bg-slate-50/70"
+                    onClick={(e) => {
+                      if ((e.target as HTMLElement).closest("a, button")) return;
+                      navigate(`/detections/${d.id}`);
+                    }}
+                  >
                     <td className="px-4 py-2.5">
                       {d.evidence ? (
                         <img

@@ -5,6 +5,7 @@ import io
 from collections.abc import Iterator
 from datetime import UTC, datetime
 from typing import Annotated, Literal
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import StreamingResponse
@@ -196,12 +197,12 @@ def _csv_safe(value: object) -> str:
 _CSV_HEADER = [
     "id",
     "hasar_turu",
-    "ham_sinif",
-    "guven",
+    "hasar_sinifi",
+    "guven_yuzde",
     "oncelik_puani",
     "oncelik_seviyesi",
     "durum",
-    "tespit_zamani_utc",
+    "tespit_zamani_tr",
     "enlem",
     "boylam",
     "kaynak_turu",
@@ -209,6 +210,42 @@ _CSV_HEADER = [
     "analiz_id",
     "video_konumu_ms",
 ]
+# Turkish Excel expects ';' as list separator and ',' as decimal mark.
+_CSV_DELIMITER = ";"
+_CSV_TZ = ZoneInfo("Europe/Istanbul")
+_CSV_LABELS = {
+    "POTHOLE": "Çukur",
+    "CRACK": "Çatlak",
+    "pothole": "Çukur",
+    "longitudinal_crack": "Boyuna çatlak",
+    "transverse_crack": "Enine çatlak",
+    "alligator_crack": "Timsah sırtı çatlak",
+    "CRITICAL": "Kritik",
+    "HIGH": "Yüksek",
+    "MEDIUM": "Orta",
+    "LOW": "Düşük",
+    "PENDING": "İncelenecek",
+    "PLANNED": "Bakım Planlandı",
+    "COMPLETED": "Tamamlandı",
+    "INVALID": "Geçersiz",
+    "IMAGE": "Görsel",
+    "VIDEO": "Video",
+    "CAMERA": "Kamera",
+    "DEMO": "DEMO",
+}
+
+
+def _tr_decimal(value: float | None, digits: int) -> str:
+    return "" if value is None else f"{value:.{digits}f}".replace(".", ",")
+
+
+def _tr_label(value: str) -> str:
+    return _CSV_LABELS.get(value, value)
+
+
+def _tr_datetime(value: datetime) -> str:
+    aware = value if value.tzinfo else value.replace(tzinfo=UTC)
+    return aware.astimezone(_CSV_TZ).strftime("%d.%m.%Y %H:%M:%S")
 
 
 @router.get("/export")
@@ -231,7 +268,7 @@ def export_detections_csv(
 
     def _generate() -> Iterator[str]:
         buffer = io.StringIO()
-        writer = csv.writer(buffer)
+        writer = csv.writer(buffer, delimiter=_CSV_DELIMITER)
         buffer.write("﻿")
         writer.writerow(_CSV_HEADER)
         for d in rows:
@@ -240,16 +277,16 @@ def export_detections_csv(
                     _csv_safe(v)
                     for v in (
                         d.id,
-                        d.damage_type,
-                        d.raw_class_name,
-                        f"{d.confidence:.4f}",
-                        f"{d.priority_score:.2f}",
-                        d.priority_level,
-                        d.status,
-                        d.detected_at,
-                        d.latitude,
-                        d.longitude,
-                        d.source_type,
+                        _tr_label(d.damage_type),
+                        _tr_label(d.raw_class_name),
+                        _tr_decimal(d.confidence * 100, 1),
+                        _tr_decimal(d.priority_score, 2),
+                        _tr_label(d.priority_level),
+                        _tr_label(d.status),
+                        _tr_datetime(d.detected_at),
+                        _tr_decimal(d.latitude, 6),
+                        _tr_decimal(d.longitude, 6),
+                        _tr_label(d.source_type),
                         d.source_name,
                         d.session_id,
                         d.video_position_ms,
@@ -262,7 +299,7 @@ def export_detections_csv(
                 buffer.truncate(0)
         yield buffer.getvalue()
 
-    stamp = datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
+    stamp = datetime.now(_CSV_TZ).strftime("%Y%m%d_%H%M%S")
     return StreamingResponse(
         _generate(),
         media_type="text/csv; charset=utf-8",

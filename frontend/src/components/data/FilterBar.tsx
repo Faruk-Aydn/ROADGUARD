@@ -114,7 +114,7 @@ export function FilterBar({ value, onChange, fields = ALL_FIELDS, actions }: Fil
           </select>
         </Field>
       )}
-      <div className="flex items-end gap-2">
+      <div className="flex flex-wrap items-end gap-2">
         <Button
           variant="ghost"
           size="sm"

@@ -47,7 +47,7 @@ def demo_points(
     center: tuple[float, float] = DEFAULT_CENTER,
     radius_km: float = 4.0,
     spots: int = 8,
-    jitter_m: float = 25.0,
+    jitter_m: float = 5.0,  # recurrence radius is 15 m (config/priority.yaml)
     seed: int = 7,
 ) -> list[tuple[float, float]]:
     """Deterministic coordinates grouped into `spots` road segments (for recurrence)."""

@@ -527,7 +527,7 @@ export function AnalysesPage() {
 
         {historyQuery.data && historyQuery.data.items.length > 0 && (
           <>
-            <div className="overflow-x-auto">
+            <div className="relative overflow-x-auto">
               <table className="w-full min-w-[680px] text-left text-sm">
                 <thead>
                   <tr className="border-b border-[var(--rg-border)] text-xs font-semibold text-[var(--rg-text-secondary)]">

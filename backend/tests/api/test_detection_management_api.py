@@ -1,5 +1,7 @@
 """PostgreSQL integration tests for detection management, dashboard, and map endpoints (A7)."""
 
+import csv
+import re
 from collections.abc import Generator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -272,7 +274,12 @@ def test_csv_export_is_scoped_and_injection_safe(api: TestClient, world: dict[st
     assert "attachment" in resp.headers["content-disposition"]
     text_body = resp.content.decode("utf-8-sig")
     lines = text_body.strip().splitlines()
-    assert lines[0].startswith("id,hasar_turu")
+    assert lines[0].startswith("id;hasar_turu;hasar_sinifi")
+    rows = list(csv.reader(lines[1:], delimiter=";"))
+    assert all(len(r) == 14 for r in rows)
+    assert {r[1] for r in rows} <= {"Çukur", "Çatlak"}
+    assert all("," in r[3] and "." not in r[3] for r in rows)  # Turkish decimal mark
+    assert all(re.fullmatch(r"\d\d\.\d\d\.\d{4} \d\d:\d\d:\d\d", r[7]) for r in rows)
     assert len(lines) == 4
     assert "'=HYPERLINK(evil)" in text_body
     assert "op2.mp4" not in text_body

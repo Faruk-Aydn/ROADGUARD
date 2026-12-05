@@ -192,7 +192,7 @@ export function UsersPage() {
           </div>
         )}
         {usersQuery.data && (
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table className="w-full min-w-[820px] text-left text-sm">
               <thead className="border-y border-[var(--rg-border)] bg-[var(--rg-bg)] text-xs text-[var(--rg-text-secondary)]">
                 <tr>
