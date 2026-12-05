@@ -98,6 +98,7 @@ Baseline'ın çukur sınıfı farklı RDD kodlarıyla eğitilmiş görünmektedi
 
 - **Çukur tespiti:** Uzman model çukurlarda yüksek kesinlik sağlar ancak recall sınırlıdır (seçilen eşikte yaklaşık 0.29); küçük/uzak çukurlar kaçabilir. Tespitler bakım personelinin incelemesi içindir.
 - **Konum:** Kamera kendi başına GPS sağlamaz. Konum; videoyla birlikte yüklenen GPX izinden (her tespit için video zamanına göre enterpolasyon), elle girilen koordinattan veya görselin EXIF verisinden gelir ve *yaklaşık araç konumudur* (kamera açısı/mesafe düzeltmesi yapılmaz). İzin kapsamadığı anlara ve konumsuz kayıtlara koordinat uydurulmaz; bunlar haritada değil, ayrı listede görünür.
+- Sunum akışı: [docs/demo-runbook.md](docs/demo-runbook.md).
 - **Canlı kamera:** Aynı anda tek kamera oturumu çalışabilir. Tespitler yaklaşık 15 saniyede bir veritabanına kaydedilir; bu nedenle beklenmedik bir kapanmada en fazla son birkaç saniyelik olay kaybolur.
 - **Derinlik ve alan:** Tek RGB görüntüden gerçek derinlik veya alan ölçülemez. Büyüklük puanı, bounding box'ın kareye oranından türetilen göreli bir değerdir.
 - **Öncelik puanı** açıklanabilir bir karar destek skorudur; mühendislik değerlendirmesinin yerini tutmaz. Güven skoru önceliğe dahil edilmez.
