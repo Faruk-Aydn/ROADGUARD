@@ -62,6 +62,17 @@ Model ağırlığı `models/weights/rdd2022-yolov8s.pt` konumunda olmalıdır. B
 .\scripts\dev-frontend.ps1   # http://localhost:5173
 ```
 
+## Sunum verisi (DEMO)
+
+Harita ve panoları sunumdan önce doldurmak için örnek yol görsellerini gerçek worker'dan geçirin (worker çalışıyor olmalı):
+
+```powershell
+cd backend
+..\.venv\Scripts\python.exe -m app.db.load_demo C:\RoadGuardData\RDD2022\prepared\pothole_specialist\imagesal --count 40
+```
+
+Tespitler gerçek model çıktısıdır. Konumlar ise sunum için Ankara çevresinde kümelenmiş **sentetik** koordinatlardır (`--center`, `--radius-km`, `--spots` ile değiştirilebilir). Bu yüzden oturumlar DEMO olarak kaydedilir, arayüzde "DEMO" etiketiyle gösterilir ve Genel Bakış'ta ayrıca sayılır. Arayüzden de görsel veya videoyu "DEMO olarak işaretle" seçeneğiyle yükleyebilirsiniz.
+
 ## Test
 
 ```powershell

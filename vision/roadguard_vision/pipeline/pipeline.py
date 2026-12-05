@@ -137,7 +137,7 @@ class VisionPipeline:
         device_label = self._detector.device or self._pipeline_config.device
         metrics_tracker = MetricsTracker(device=device_label)
 
-        use_tracking = source.source_type != SourceType.IMAGE
+        use_tracking = not source.is_single_frame
         deduplicator: EventDeduplicator | None = None
         if use_tracking:
             self._detector.reset_tracker()
@@ -165,7 +165,7 @@ class VisionPipeline:
                     infer_start_ts = metrics_tracker.measure_inference_start()
 
                     detections_tuple: tuple[Detection | TrackedDetection, ...]
-                    if packet.source_type == SourceType.IMAGE:
+                    if not use_tracking:
                         image_detections = self._detector.detect(packet.image)
                         inference_ms = metrics_tracker.measure_inference_end(infer_start_ts)
                         detections_tuple = tuple(image_detections)

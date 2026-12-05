@@ -33,8 +33,10 @@ class ImageSource(FrameSource):
         *,
         target_width: int | None = None,
         target_height: int | None = None,
+        is_demo: bool = False,
     ) -> None:
         self._path = Path(path)
+        self._is_demo = is_demo
         self._target_width = target_width
         self._target_height = target_height
         self._image: cv2.typing.MatLike | None = None
@@ -47,7 +49,11 @@ class ImageSource(FrameSource):
 
     @property
     def source_type(self) -> SourceType:
-        return SourceType.IMAGE
+        return SourceType.DEMO if self._is_demo else SourceType.IMAGE
+
+    @property
+    def is_single_frame(self) -> bool:
+        return True
 
     @property
     def source_name(self) -> str:
@@ -87,7 +93,7 @@ class ImageSource(FrameSource):
         return FramePacket(
             frame_index=0,
             image=self._image,
-            source_type=SourceType.IMAGE,
+            source_type=self.source_type,
             source_name=self.source_name,
             captured_at_utc=datetime.now(UTC),
         )

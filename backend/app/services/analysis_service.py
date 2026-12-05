@@ -14,7 +14,14 @@ from app.models.user import User
 from app.services.geo import extract_exif_gps, validate_coordinate_pair
 from app.services.gps_track import build_track, parse_gpx
 from app.services.job_queue import JobQueueService
-from app.services.storage_service import StorageService
+from app.services.storage_service import IMAGE_EXTENSIONS, StorageService
+
+
+def is_image_filename(filename: str) -> bool:
+    """True when the upload name has an accepted still-image extension."""
+    suffix = filename.replace("\\", "/").rsplit("/", 1)[-1].rpartition(".")[2].lower()
+    return f".{suffix}" in IMAGE_EXTENSIONS
+
 
 _ACTIVE_USER_JOB_STATUSES = (
     SessionStatus.PENDING.value,
@@ -98,8 +105,12 @@ class AnalysisService:
                 code="UNSUPPORTED_SOURCE_TYPE",
                 message="Yalnızca IMAGE, VIDEO veya DEMO analizleri kuyruğa alınabilir.",
             )
-        # DEMO is a video file explicitly labeled as sample/presentation material.
-        storage_kind = SourceType.VIDEO if kind == SourceType.DEMO else kind
+        # DEMO is an image or video explicitly labeled as sample/presentation material.
+        storage_kind = kind
+        if kind == SourceType.DEMO:
+            storage_kind = (
+                SourceType.IMAGE if is_image_filename(original_filename) else SourceType.VIDEO
+            )
 
         if not (0.0 < confidence_threshold <= 1.0):
             raise AppError(
@@ -111,7 +122,7 @@ class AnalysisService:
         manual_location = validate_coordinate_pair(latitude, longitude)
         track = None
         if gps_track_bytes:
-            if kind == SourceType.IMAGE:
+            if storage_kind == SourceType.IMAGE:
                 raise AppError(
                     status_code=422,
                     code="GPX_NOT_FOR_IMAGES",
@@ -138,7 +149,7 @@ class AnalysisService:
             model_version_id=model_version_id,
             confidence_threshold=confidence_threshold,
             status=SessionStatus.PENDING.value,
-            total_frames=1 if kind == SourceType.IMAGE else None,
+            total_frames=1 if storage_kind == SourceType.IMAGE else None,
             max_attempts=self._default_max_attempts,
             started_by=user.id,
         )
@@ -166,7 +177,7 @@ class AnalysisService:
             session.source_name = stored.safe_display_name
             session.input_file_path = stored.relative_path
             session.input_sha256 = stored.sha256
-            if manual_location is None and kind == SourceType.IMAGE:
+            if manual_location is None and storage_kind == SourceType.IMAGE:
                 exif_location = extract_exif_gps(
                     self._storage.resolve_relative_path(stored.relative_path)
                 )
@@ -256,7 +267,10 @@ class AnalysisService:
         session = db.execute(
             select(AnalysisSession).where(AnalysisSession.id == session_id).with_for_update()
         ).scalar_one()
-        if session.source_type == SourceType.IMAGE.value:
+        if session.source_type == SourceType.IMAGE.value or (
+            session.source_type == SourceType.DEMO.value
+            and is_image_filename(session.input_file_path or "")
+        ):
             db.rollback()
             raise AppError(
                 status_code=409,
@@ -327,9 +341,7 @@ class AnalysisService:
         if created_to is not None:
             conditions.append(AnalysisSession.created_at <= created_to)
 
-        total = db.execute(
-            select(func.count(AnalysisSession.id)).where(*conditions)
-        ).scalar_one()
+        total = db.execute(select(func.count(AnalysisSession.id)).where(*conditions)).scalar_one()
         items = (
             db.execute(
                 select(AnalysisSession)
@@ -381,11 +393,7 @@ class AnalysisService:
         """Cancel a queued session immediately or signal cancellation to an active worker."""
         self.get_analysis(db, session_id, requesting_user=requesting_user)
 
-        stmt = (
-            select(AnalysisSession)
-            .where(AnalysisSession.id == session_id)
-            .with_for_update()
-        )
+        stmt = select(AnalysisSession).where(AnalysisSession.id == session_id).with_for_update()
         session = db.execute(stmt).scalar_one()
         if session.status not in _CANCELLABLE_STATUSES:
             db.rollback()

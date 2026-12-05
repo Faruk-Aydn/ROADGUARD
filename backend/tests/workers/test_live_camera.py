@@ -375,3 +375,48 @@ def test_video_upload_with_gpx_track_via_api(
             headers=headers,
         )
         assert bad.status_code == 422
+
+
+def test_demo_image_upload_is_processed_as_single_frame_and_labeled_demo(
+    db_factory: sessionmaker[Session], tmp_path: Path
+) -> None:
+    import io
+
+    from app.models.enums import SourceType
+    from tests.workers.test_vision_worker import _png_bytes
+
+    storage = StorageService(tmp_path / "storage", min_free_disk_bytes=0)
+    queue = JobQueueService()
+    with db_factory() as db:
+        user = _user(db)
+        session = AnalysisService(storage, queue).create_analysis(
+            db,
+            user=user,
+            file_stream=io.BytesIO(_png_bytes()),
+            original_filename="ornek.png",
+            source_type=SourceType.DEMO,
+            content_type="image/png",
+            latitude=39.92,
+            longitude=32.85,
+        )
+        assert session.source_type == "DEMO" and session.total_frames == 1
+        assert session.location_source == "MANUAL"
+
+    worker = VisionWorker(
+        db_factory,
+        queue,
+        VisionAdapter(storage, detector=_FakeWorkerDetector()),
+        worker_id="worker-demo-img",
+        result_handler=lambda db, s, r: _persist(db, s, r, storage),
+    )
+    try:
+        worker.startup()
+        assert worker.process_next_job() is True
+    finally:
+        worker.close()
+
+    with db_factory() as db:
+        rows = list(
+            db.execute(select(Detection).where(Detection.session_id == session.id)).scalars()
+        )
+    assert rows and all(d.source_type == "DEMO" for d in rows)

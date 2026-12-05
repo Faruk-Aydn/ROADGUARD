@@ -20,7 +20,7 @@ from roadguard_vision.types import FrameResult
 from app.core.config import REPO_ROOT
 from app.models.analysis_session import AnalysisSession
 from app.models.enums import SourceType
-from app.services.storage_service import StorageService
+from app.services.storage_service import IMAGE_EXTENSIONS, StorageService
 
 
 def parse_camera_index(source_name: str) -> int:
@@ -29,6 +29,7 @@ def parse_camera_index(source_name: str) -> int:
     if prefix != "camera" or not raw.isdigit() or int(raw) > 16:
         raise SourceOpenError(f"Geçersiz kamera kaynağı: {source_name!r}")
     return int(raw)
+
 
 @dataclass(frozen=True, slots=True)
 class VisionExecutionResult:
@@ -128,11 +129,11 @@ class VisionAdapter:
         if session.source_type == SourceType.VIDEO.value:
             return VideoFileSource(resolved_input, is_demo=False)
         if session.source_type == SourceType.DEMO.value:
+            if resolved_input.suffix.lower() in IMAGE_EXTENSIONS:
+                return ImageSource(resolved_input, is_demo=True)
             return VideoFileSource(resolved_input, is_demo=True)
 
-        raise SourceOpenError(
-            f"Worker akışı bu kaynak türünü desteklemiyor: {session.source_type}"
-        )
+        raise SourceOpenError(f"Worker akışı bu kaynak türünü desteklemiyor: {session.source_type}")
 
     def _evidence_dir_for_session(self, session_id: int) -> Path:
         root = (self._storage.storage_root / "evidence" / f"s{session_id}").resolve()

@@ -20,6 +20,11 @@ class FrameSource(ABC):
         """Return canonical SourceType for frames produced by this source."""
 
     @property
+    def is_single_frame(self) -> bool:
+        """True for still images: detected once, without tracking/deduplication."""
+        return False
+
+    @property
     @abstractmethod
     def source_name(self) -> str:
         """Return human-readable source identifier (file name or camera index)."""

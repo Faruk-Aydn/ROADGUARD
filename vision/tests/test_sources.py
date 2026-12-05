@@ -155,3 +155,12 @@ def test_camera_source_releases_handle_on_exception_and_rejects_closed() -> None
     with pytest.raises(SourceOpenError):
         with CameraSource(0, capture_factory=lambda _i: _FakeCapture([], opened=False)):
             pass
+
+
+def test_image_source_demo_flag_labels_packets(tmp_path: Path) -> None:
+    img_path = tmp_path / "demo.png"
+    assert cv2.imwrite(str(img_path), np.full((40, 60, 3), 90, dtype=np.uint8))
+    with ImageSource(img_path, is_demo=True) as src:
+        packet = src.read()
+        assert src.source_type == SourceType.DEMO
+        assert packet is not None and packet.source_type == SourceType.DEMO
