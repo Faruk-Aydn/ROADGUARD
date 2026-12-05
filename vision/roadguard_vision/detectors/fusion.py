@@ -28,6 +28,8 @@ class FusionMemberConfig(BaseModel):
     classes_config: str
     use_classes: list[str] = Field(min_length=1)
     min_confidence: float | None = Field(default=None, gt=0.0, le=1.0)
+    # Inference size for this member; models trained at a higher resolution need it.
+    imgsz: int | None = Field(default=None, ge=160)
 
 
 class FusionConfig(BaseModel):
@@ -83,13 +85,20 @@ class FusionDetector(BaseDetector):
             path = Path(raw)
             return path if path.is_absolute() else (base_dir / path).resolve()
 
+        base_pipeline = pipeline_config or PipelineConfig()
+
+        def _pipeline_for(m: FusionMemberConfig) -> PipelineConfig:
+            if m.imgsz is None:
+                return base_pipeline
+            return base_pipeline.model_copy(update={"imgsz": m.imgsz})
+
         members = [
             FusionMember(
                 name=m.name,
                 detector=YoloRoadDamageDetector(
                     _resolve(m.weights),
                     load_model_classes_config(_resolve(m.classes_config)),
-                    pipeline_config,
+                    _pipeline_for(m),
                 ),
                 use_classes=frozenset(m.use_classes),
                 min_confidence=m.min_confidence,

@@ -22,3 +22,13 @@ def test_package_excludes_internal_test_and_builds_notebook(tmp_path: Path) -> N
     assert "data.yaml" in names and not any("internal_test" in n for n in names)
     nb = json.loads((tmp_path / "out" / "roadguard_pothole_training.ipynb").read_text())
     assert nb["nbformat"] == 4 and any(c["cell_type"] == "code" for c in nb["cells"])
+
+
+def test_notebook_code_cells_are_valid_python() -> None:
+    import ast
+
+    for kind, text in pkg.NOTEBOOK_CELLS:
+        if kind == "code":
+            # Strip IPython shell escapes (!pip ...) before parsing.
+            source = "\n".join(line for line in text.splitlines() if not line.startswith("!"))
+            ast.parse(source)

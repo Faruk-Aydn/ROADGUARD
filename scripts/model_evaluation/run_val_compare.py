@@ -102,6 +102,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--split", default="val")
     parser.add_argument("--final", action="store_true")
     parser.add_argument("--device", default="0")
+    parser.add_argument("--imgsz", type=int, default=640)
     parser.add_argument(
         "--work-dir", type=Path, default=Path("C:/RoadGuardData/runs/eval")
     )
@@ -119,6 +120,7 @@ def main(argv: list[str] | None = None) -> int:
             split=split,
             work_dir=args.work_dir / args.label,
             device=args.device,
+            imgsz=args.imgsz,
         )
     except (ValueError, FileNotFoundError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)

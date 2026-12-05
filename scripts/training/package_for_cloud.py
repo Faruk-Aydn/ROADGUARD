@@ -25,8 +25,8 @@ NOTEBOOK_CELLS = [
         (
             "# RoadGuard — Pothole specialist training (cloud GPU)\n"
             "1. Add the uploaded dataset `roadguard-pothole` to this notebook (Kaggle: *Add Data*).\n"
-            "2. Turn on a GPU accelerator (T4 / P100).\n3. *Run all*. Download `outputs/*.pt` and "
-            "`outputs/summary.json` when it finishes."
+            "2. Turn on a GPU accelerator (T4 / P100).\n3. *Run all*. Download the `outputs/` folder "
+            "(Output tab) when it finishes."
         ),
     ),
     (
@@ -50,24 +50,41 @@ NOTEBOOK_CELLS = [
     (
         "code",
         (
-            "from ultralytics import YOLO\nimport json, shutil\n"
-            "out = pathlib.Path('outputs'); out.mkdir(exist_ok=True)\n"
-            "EXPERIMENTS = [\n"
+            "# Kaggle stops a session after 12 h: run ONE experiment per session.\n"
+            "# First session: EXPERIMENT = 'C1'. Next session (optional): 'C2'.\n"
+            "EXPERIMENT = 'C1'\n"
+            "EXPERIMENTS = {\n"
             "    # name, starting weights, imgsz, batch\n"
-            "    ('C1_yolo11m_1024', 'yolo11m.pt', 1024, 8),\n"
-            "    ('C2_yolo11s_1024', 'yolo11s.pt', 1024, 16),\n"
-            "]\nsummary = {}\n"
-            "for name, weights, imgsz, batch in EXPERIMENTS:\n"
-            "    model = YOLO(weights)\n"
-            "    model.train(data='/tmp/data.yaml', imgsz=imgsz, batch=batch, epochs=80, patience=15,\n"
-            "                optimizer='AdamW', lr0=0.001, cos_lr=True, mosaic=1.0, close_mosaic=10,\n"
-            "                copy_paste=0.3, scale=0.6, seed=42, project='runs', name=name, exist_ok=True)\n"
-            "    best = YOLO(f'runs/{name}/weights/best.pt')\n"
-            "    m = best.val(data='/tmp/data.yaml', split='val', imgsz=imgsz, conf=0.001, iou=0.45)\n"
-            "    summary[name] = {'imgsz': imgsz, 'ap50': float(m.box.map50), 'ap50_95': float(m.box.map)}\n"
-            "    shutil.copy(f'runs/{name}/weights/best.pt', out / f'{name}.pt')\n"
-            "    json.dump(summary, open(out / 'summary.json', 'w'), indent=2)\n"
-            "    print(name, summary[name])"
+            "    'C1': ('C1_yolo11m_1024', 'yolo11m.pt', 1024, 8),\n"
+            "    'C2': ('C2_yolo11s_1024', 'yolo11s.pt', 1024, 16),\n"
+            "}\n"
+            "TIME_BUDGET_HOURS = 10.5  # training stops itself before the 12 h limit"
+        ),
+    ),
+    (
+        "code",
+        (
+            "from ultralytics import YOLO\nimport json, shutil, torch\n"
+            "print('GPU:', torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'NONE - turn on GPU!')\n"
+            "out = pathlib.Path('outputs'); out.mkdir(exist_ok=True)\n"
+            "name, weights, imgsz, batch = EXPERIMENTS[EXPERIMENT]\n"
+            "model = YOLO(weights)\n"
+            "model.train(data='/tmp/data.yaml', imgsz=imgsz, batch=batch, epochs=80, patience=15,\n"
+            "            time=TIME_BUDGET_HOURS, optimizer='AdamW', lr0=0.001, cos_lr=True,\n"
+            "            mosaic=1.0, close_mosaic=10, copy_paste=0.3, scale=0.6, seed=42,\n"
+            "            workers=4, project='runs', name=name, exist_ok=True)\n"
+            "shutil.copy(f'runs/{name}/weights/best.pt', out / f'{name}.pt')\n"
+            "shutil.copy(f'runs/{name}/results.csv', out / f'{name}_results.csv')"
+        ),
+    ),
+    (
+        "code",
+        (
+            "best = YOLO(str(out / f'{name}.pt'))\n"
+            "m = best.val(data='/tmp/data.yaml', split='val', imgsz=imgsz, conf=0.001, iou=0.45)\n"
+            "summary = {name: {'imgsz': imgsz, 'ap50': float(m.box.map50), 'ap50_95': float(m.box.map)}}\n"
+            "json.dump(summary, open(out / f'{name}_summary.json', 'w'), indent=2)\n"
+            "print(summary)\nprint('Reference P1 (640 px): ap50 0.3636')"
         ),
     ),
 ]

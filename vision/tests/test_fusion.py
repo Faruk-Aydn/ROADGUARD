@@ -140,3 +140,36 @@ def test_specialist_class_subset_config_requires_explicit_flag() -> None:
         {"model_id": "x", "expected_classes": ["pothole"], "mapping": mapping, "class_subset": True}
     )
     assert cfg.class_subset is True
+
+
+def test_fusion_member_imgsz_overrides_pipeline_resolution() -> None:
+    from pathlib import Path
+
+    from roadguard_vision.config import PipelineConfig
+
+    repo = Path(__file__).resolve().parents[2]
+    config = FusionConfig.model_validate(
+        {
+            "members": [
+                {
+                    "name": "cracks",
+                    "weights": "models/weights/rdd2022-yolov8s.pt",
+                    "classes_config": "vision/configs/model_classes.yaml",
+                    "use_classes": ["longitudinal_crack"],
+                },
+                {
+                    "name": "pothole",
+                    "weights": "models/weights/pothole-specialist-p1.pt",
+                    "classes_config": "vision/configs/model_classes_p1.yaml",
+                    "use_classes": ["pothole"],
+                    "imgsz": 1024,
+                },
+            ]
+        }
+    )
+    fusion = FusionDetector.from_config(
+        config, base_dir=repo, pipeline_config=PipelineConfig(imgsz=640, device="cpu")
+    )
+    sizes = [m.detector._pipeline_config.imgsz for m in fusion.members]  # noqa: SLF001
+    assert sizes == [640, 1024]
+    assert fusion.members[1].detector._pipeline_config.device == "cpu"  # noqa: SLF001
