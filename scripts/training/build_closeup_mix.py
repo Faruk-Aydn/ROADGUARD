@@ -11,7 +11,16 @@ Roboflow stores flipped copies of one source photo as `<name>_jpg.rf.<hash>.jpg`
 made per source photo (dataset + name) so no copy of a test photo is ever trained on.
 Split: 70 % train / 10 % val (threshold tuning) / 20 % test (final check, used once).
 
-Output (C:/RoadGuardData/prepared/pothole_closeup):
+v2 (default, used for P3): the full project-ssayl export (Roboflow API, ~4.6k source
+photos instead of the 100-per-split HF mirror), one image per source photo (YOLO applies
+its own flips), and images that match RDD val / internal_test by perceptual hash (dHash,
+Hamming <= 4) are dropped so RDD evaluation stays clean. Rejected exports and why:
+itesm-9ya0h/pothole-detection-lsz3t (contains RDD2022 frames -> eval leakage),
+tana-kandjembe/road-pothole-detection-iyzjp (dashcam, RDD overlap risk, not close-up),
+yeeun-kim-fyvoj/pothole-vhmow (wrong labels, e.g. text banners boxed as potholes).
+v1 (P2, commit 80cae39): HF mirrors only, all augmented copies, close-up train x4.
+
+Output (C:/RoadGuardData/prepared/pothole_closeup_v2):
   images|labels/{train,val,test}     close-up only
   mix_train/images|labels            RDD pothole_specialist train + close-up train x REPEAT
   data_mix.yaml                      train: mix_train, val: RDD val + close-up val
@@ -29,8 +38,9 @@ from pathlib import Path
 
 RAW = Path("C:/RoadGuardData/external/pothole_closeup/raw")
 RDD = Path("C:/RoadGuardData/RDD2022/prepared/pothole_specialist")
-OUT = Path("C:/RoadGuardData/prepared/pothole_closeup")
-REPEAT = 4
+OUT = Path("C:/RoadGuardData/prepared/pothole_closeup_v2")
+REPEAT = 1
+SSAYL_FULL = "roboflow/potholes-detection-d4rma"
 IMG_EXT = {".jpg", ".jpeg", ".png"}
 
 
@@ -78,14 +88,56 @@ def yolo_lines_from_coco(anns: list[dict], width: int, height: int) -> list[str]
     return out
 
 
+def dhash(path: Path) -> int | None:
+    """64-bit difference hash; robust to resizing / re-encoding (Roboflow stretches)."""
+    import cv2
+    import numpy as np
+
+    raw = np.fromfile(str(path), dtype=np.uint8)
+    img = cv2.imdecode(raw, cv2.IMREAD_GRAYSCALE) if raw.size else None
+    if img is None:
+        return None
+    small = cv2.resize(img, (9, 8), interpolation=cv2.INTER_AREA).astype(np.int16)
+    bits = (small[:, 1:] > small[:, :-1]).flatten()
+    return int("".join("1" if b else "0" for b in bits), 2)
+
+
+def near_duplicates(
+    candidates: list[int], reference: list[int], max_bits: int = 4
+) -> set[int]:
+    """Indices of candidates within `max_bits` Hamming distance of any reference hash."""
+    import numpy as np
+
+    if not candidates or not reference:
+        return set()
+    ref = np.array(reference, dtype=np.uint64)
+    hits = set()
+    for i, h in enumerate(candidates):
+        x = np.bitwise_xor(ref, np.uint64(h))
+        counts = np.unpackbits(x.view(np.uint8).reshape(-1, 8), axis=1).sum(axis=1)
+        if int(counts.min()) <= max_bits:
+            hits.add(i)
+    return hits
+
+
 def collect(raw: Path) -> list[tuple[str, Path, list[str]]]:
     """(source_key, image_path, yolo_lines) for every close-up image."""
     items = []
-    for img in sorted((raw / "ryukijano").glob("*/images/*")):
+    full = raw / SSAYL_FULL
+    # The HF mirror is a 300-image subset of the same Roboflow project: same key namespace.
+    if full.is_dir():
+        ssayl_dirs = sorted(full.glob("*/images"))
+    else:
+        ssayl_dirs = sorted((raw / "ryukijano").glob("*/images"))
+    for img in sorted(p for d in ssayl_dirs for p in d.iterdir()):
         if img.suffix.lower() not in IMG_EXT:
             continue
         lab = img.parent.parent / "labels" / f"{img.stem}.txt"
-        lines = yolo_lines_from_txt(lab.read_text(encoding="utf-8")) if lab.is_file() else []
+        lines = (
+            yolo_lines_from_txt(lab.read_text(encoding="utf-8"))
+            if lab.is_file()
+            else []
+        )
         items.append((source_key("ryukijano", img.name), img, lines))
     for coco_path in sorted((raw / "keremberke").glob("*/_annotations.coco.json")):
         coco = json.loads(coco_path.read_text(encoding="utf-8"))
@@ -95,35 +147,82 @@ def collect(raw: Path) -> list[tuple[str, Path, list[str]]]:
         for info in coco["images"]:
             img = coco_path.parent / info["file_name"]
             if img.is_file():
-                lines = yolo_lines_from_coco(by_img[info["id"]], info["width"], info["height"])
+                lines = yolo_lines_from_coco(
+                    by_img[info["id"]], info["width"], info["height"]
+                )
                 items.append((source_key("keremberke", img.name), img, lines))
     return items
 
 
-def _put(img: Path, lines: list[str], images_dir: Path, labels_dir: Path, name: str) -> None:
+def _put(
+    img: Path, lines: list[str], images_dir: Path, labels_dir: Path, name: str
+) -> None:
     images_dir.mkdir(parents=True, exist_ok=True)
     labels_dir.mkdir(parents=True, exist_ok=True)
     shutil.copy2(img, images_dir / f"{name}{img.suffix.lower()}")
-    (labels_dir / f"{name}.txt").write_text("\n".join(lines) + ("\n" if lines else ""), "utf-8")
+    (labels_dir / f"{name}.txt").write_text(
+        "\n".join(lines) + ("\n" if lines else ""), "utf-8"
+    )
 
 
 def build(raw: Path, rdd: Path, out: Path, repeat: int) -> dict[str, int]:
     if out.exists():
         shutil.rmtree(out)
     counts: dict[str, int] = defaultdict(int)
+    # One image per source photo (first by name); YOLO's fliplr covers the flipped copies.
+    first: dict[str, tuple[str, Path, list[str]]] = {}
     for key, img, lines in collect(raw):
-        split = split_of(key)
-        safe = key.replace("/", "__") + "__" + hashlib.sha1(img.name.encode()).hexdigest()[:8]
+        first.setdefault(key, (key, img, lines))
+    items = list(first.values())
+    counts["source_photos"] = len(items)
+    # Same photo uploaded under two names -> same group (exact dHash).
+    hashes = [dhash(img) for _, img, _ in items]
+    group_of: dict[int, str] = {}
+    keys = []
+    for (key, _, _), h in zip(items, hashes, strict=True):
+        keys.append(group_of.setdefault(h, key) if h is not None else key)
+    # Drop anything that is (nearly) an RDD evaluation image.
+    rdd_eval = [
+        h
+        for split in ("val", "internal_test")
+        if (rdd / "images" / split).is_dir()
+        for p in sorted((rdd / "images" / split).iterdir())
+        if (h := dhash(p)) is not None
+    ]
+    leaked = near_duplicates([h or 0 for h in hashes], rdd_eval)
+    counts["dropped_rdd_eval_matches"] = len(leaked)
+    for i, ((key, img, lines), group) in enumerate(zip(items, keys, strict=True)):
+        if i in leaked:
+            continue
+        split = split_of(group)
+
+        safe = (
+            key.replace("/", "__")
+            + "__"
+            + hashlib.sha1(img.name.encode()).hexdigest()[:8]
+        )
         _put(img, lines, out / "images" / split, out / "labels" / split, safe)
         counts[split] += 1
         counts[f"{split}_boxes"] += len(lines)
         if split == "train":
             for r in range(repeat):
-                _put(img, lines, out / "mix_train/images", out / "mix_train/labels", f"cu{r}_{safe}")
+                _put(
+                    img,
+                    lines,
+                    out / "mix_train/images",
+                    out / "mix_train/labels",
+                    f"cu{r}_{safe}",
+                )
     for img in sorted((rdd / "images/train").iterdir()):
         lab = rdd / "labels/train" / f"{img.stem}.txt"
         lines = lab.read_text(encoding="utf-8").splitlines() if lab.is_file() else []
-        _put(img, lines, out / "mix_train/images", out / "mix_train/labels", f"rdd_{img.stem}")
+        _put(
+            img,
+            lines,
+            out / "mix_train/images",
+            out / "mix_train/labels",
+            f"rdd_{img.stem}",
+        )
         counts["rdd_train"] += 1
     (out / "val_mix.txt").write_text(
         "\n".join(
@@ -144,7 +243,7 @@ def build(raw: Path, rdd: Path, out: Path, repeat: int) -> dict[str, int]:
     )
     (out / "LICENSE_NOTICE.txt").write_text(
         "Close-up images: Roboflow Universe exports under CC BY 4.0 -\n"
-        "  project-ssayl/potholes-detection-d4rma (via HF Ryukijano/Pothole-detection-Yolov8)\n"
+        "  project-ssayl/potholes-detection-d4rma (Roboflow API export v1)\n"
         "  imacs-pothole-detection-wo8mu/pothole-detection-irkz9 (via HF "
         "keremberke/pothole-segmentation)\n"
         "RDD2022 images: Arya et al., CC BY-SA 4.0.\n",
@@ -161,7 +260,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--repeat", type=int, default=REPEAT)
     args = parser.parse_args(argv)
     if not args.raw.is_dir() or not (args.rdd / "images/train").is_dir():
-        print("ERROR: raw close-up data or RDD pothole_specialist dataset missing", file=sys.stderr)
+        print(
+            "ERROR: raw close-up data or RDD pothole_specialist dataset missing",
+            file=sys.stderr,
+        )
         return 1
     print(json.dumps(build(args.raw, args.rdd, args.out, args.repeat), indent=2))
     return 0

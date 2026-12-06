@@ -28,3 +28,19 @@ def test_label_conversion_box_polygon_and_coco() -> None:
     assert yolo_lines_from_txt("0 0.5 0.5 0 0.4") == []
     coco = yolo_lines_from_coco([{"bbox": [10, 20, 30, 40]}], 100, 200)
     assert coco == ["0 0.250000 0.200000 0.300000 0.200000"]
+
+
+def test_dhash_survives_resize_and_detects_near_duplicates(tmp_path) -> None:
+    import cv2
+    import numpy as np
+
+    from scripts.training.build_closeup_mix import dhash, near_duplicates
+
+    rng = np.random.default_rng(0)
+    base = cv2.GaussianBlur(rng.integers(0, 255, (480, 640, 3), dtype=np.uint8), (31, 31), 0)
+    other = cv2.GaussianBlur(rng.integers(0, 255, (480, 640, 3), dtype=np.uint8), (31, 31), 0)
+    cv2.imwrite(str(tmp_path / "a.jpg"), base)
+    cv2.imwrite(str(tmp_path / "a_stretched.jpg"), cv2.resize(base, (640, 640)))  # Roboflow-style
+    cv2.imwrite(str(tmp_path / "b.jpg"), other)
+    ha, hs, hb = (dhash(tmp_path / n) for n in ("a.jpg", "a_stretched.jpg", "b.jpg"))
+    assert near_duplicates([hs, hb], [ha]) == {0}
