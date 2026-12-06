@@ -20,6 +20,7 @@ import {
   type DetectionListItem,
   type EvidenceVariant,
 } from "../../types/analysis";
+import { DAMAGE_TYPE_LABELS, RAW_CLASS_LABELS } from "../../lib/format";
 import { AnalysisStatusBadge } from "./AnalysisStatusBadge";
 import { LiveVideoPanel } from "./LiveVideoPanel";
 
@@ -42,7 +43,7 @@ function EvidencePreviewPanel({ detections }: { detections: DetectionListItem[] 
         <div>
           <CardTitle>Kanıt Görseli Önizleme</CardTitle>
           <CardDescription>
-            Tespit #{activeDet.id} ({activeDet.raw_class_name}) için yetkili API üzerinden sunulan
+            Tespit #{activeDet.id} ({RAW_CLASS_LABELS[activeDet.raw_class_name] ?? activeDet.raw_class_name}) için yetkili API üzerinden sunulan
             kanıt varyantları
           </CardDescription>
         </div>
@@ -75,7 +76,7 @@ function EvidencePreviewPanel({ detections }: { detections: DetectionListItem[] 
                     : "border-[var(--rg-border)] bg-white text-[var(--rg-text-secondary)]",
                 ].join(" ")}
               >
-                Tespit #{det.id} • {det.damage_type}
+                Tespit #{det.id} • {DAMAGE_TYPE_LABELS[det.damage_type] ?? det.damage_type}
               </button>
             ))}
           </div>
@@ -352,10 +353,10 @@ export function AnalysisDetailPage() {
                             </td>
                             <td className="py-2.5 pr-3">
                               <span className="font-medium text-[var(--rg-text-primary)]">
-                                {det.damage_type}
+                                {DAMAGE_TYPE_LABELS[det.damage_type] ?? det.damage_type}
                               </span>{" "}
                               <span className="text-xs text-[var(--rg-text-secondary)]">
-                                ({det.raw_class_name})
+                                ({RAW_CLASS_LABELS[det.raw_class_name] ?? det.raw_class_name})
                               </span>
                             </td>
                             <td className="py-2.5 pr-3 text-xs text-[var(--rg-text-secondary)]">
