@@ -81,6 +81,14 @@ Tespitler gerçek model çıktısıdır. Konumlar ise sunum için Ankara çevres
 
 Bu betik test veritabanını (`db-test`, port 5433, tmpfs) başlatır. Ardından backend, vision ve eğitim/değerlendirme betiklerinin pytest testlerini, ruff, vitest, eslint ve production build adımlarını çalıştırır. Aynı kontroller GitHub Actions'ta da çalışır ([.github/workflows/ci.yml](.github/workflows/ci.yml)). Backend testleri SQLite değil, gerçek PostgreSQL kullanır.
 
+**Tarayıcı (E2E) testleri:** Gerçek Chromium ile giriş, tüm sayfalar (masaüstü + mobil taşma kontrolü), CSV dışa aktarma, durum değiştirme + not ve harita kontrol edilir. Test kendi backend'ini ve derlenmiş frontend'ini başlatır; yalnızca `_test` ile biten veritabanında çalışır. Dev sunucularını (8000/4173) önce kapatın:
+
+```powershell
+.venv\Scripts\python.exe -m pip install -r e2eequirements.txt; .venv\Scripts\python.exe -m playwright install chromium
+cd frontend; npm run build; cd ..
+.venv\Scripts\python.exe -m pytest e2e -q
+```
+
 ## Model
 
 Üretimde iki model sınıf bazlı birleştirilir (`VISION_FUSION_CONFIG_PATH=./vision/configs/fusion_v1.yaml`): çatlaklar baseline `rdd2022-yolov8s.pt`'den, çukur ise temiz RDD2022 D40 etiketleriyle eğitilen tek sınıf uzman modelden (`pothole-specialist-p1.pt`) gelir. Eşikler doğrulama kümesinde kalibre edilmiştir.

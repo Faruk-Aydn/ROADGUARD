@@ -39,7 +39,7 @@ jobs:
       - name: Install backend and vision packages
         run: pip install -e "./backend[dev]" -e "./vision[inference,dev]"
       - name: Ruff
-        run: ruff check backend vision scripts
+        run: ruff check backend vision scripts e2e
       - name: Pytest (backend + vision + scripts)
         run: python -m pytest backend/tests vision/tests scripts -q -m "not hardware"
 
@@ -59,3 +59,50 @@ jobs:
       - run: npm run test -- --run
       - run: npm run lint
       - run: npm run build
+
+  e2e:
+    # Real browser against the real backend + built frontend + seeded test DB.
+    runs-on: ubuntu-latest
+    needs: [python, frontend]
+    services:
+      db-test:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: roadguard_test
+          POSTGRES_USER: roadguard_test
+          POSTGRES_PASSWORD: roadguard_test
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U roadguard_test -d roadguard_test"
+          --health-interval 3s --health-timeout 3s --health-retries 15
+    env:
+      ENVIRONMENT: test
+      TEST_DATABASE_URL: postgresql+psycopg://roadguard_test:roadguard_test@127.0.0.1:5433/roadguard_test
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+          cache: pip
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install backend + Playwright
+        run: |
+          pip install -e ./backend -e ./vision -r e2e/requirements.txt
+          python -m playwright install --with-deps chromium
+      - name: Build frontend
+        working-directory: frontend
+        run: npm ci && npm run build
+      - name: Browser E2E
+        run: python -m pytest e2e -q -p no:cacheprovider
+      - name: Upload Playwright traces on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-failure
+          path: /tmp/pytest-of-*/
+          if-no-files-found: ignore
