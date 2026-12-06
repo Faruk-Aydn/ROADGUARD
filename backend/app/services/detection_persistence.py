@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Iterable
 from dataclasses import dataclass
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
@@ -30,20 +31,26 @@ from app.services.gps_track import location_at
 from app.services.live_gps import Fix, load_fixes, locate
 from app.services.priority_service import PriorityResult, PriorityService
 from app.services.storage_service import StorageService
+from app.services.stream_url import STREAM_PREFIX
 from app.services.vision_adapter import VisionExecutionResult
 
 logger = logging.getLogger(__name__)
 
 
 def _event_location(
-    event: DamageEvent, session: AnalysisSession, live_fixes: list[Fix] | None = None
+    event: DamageEvent,
+    session: AnalysisSession,
+    live_fixes: list[Fix] | None = None,
+    stream_delay_s: float = 0.0,
 ) -> tuple[float | None, float | None]:
     """Prefer per-frame GPS from the vision event; fall back to the session-level location."""
     if event.latitude is not None and event.longitude is not None:
         return event.latitude, event.longitude
     if live_fixes:
-        # In-vehicle camera: phone GPS at the moment of detection.
-        located = locate(live_fixes, event.detected_at_utc)
+        # In-vehicle camera: phone GPS at the moment of detection. Frames of a remote phone
+        # stream reach the worker `stream_delay_s` after capture; GPS uses phone time.
+        delay = stream_delay_s if (session.source_name or "").startswith(STREAM_PREFIX) else 0.0
+        located = locate(live_fixes, event.detected_at_utc - timedelta(seconds=delay))
         if located is not None:
             return located
     if session.gps_track:
@@ -93,9 +100,11 @@ class DetectionPersistenceService:
         priority_service: PriorityService,
         *,
         batch_size: int = 50,
+        stream_delay_s: float = 0.0,
     ) -> None:
         if batch_size < 1:
             raise ValueError("batch_size must be >= 1.")
+        self._stream_delay_s = max(0.0, stream_delay_s)
         self._storage = storage_service
         self._priority = priority_service
         self._batch_size = batch_size
@@ -284,7 +293,8 @@ class DetectionPersistenceService:
         live_fixes: list[Fix] = []
         if session.source_type == SourceType.CAMERA.value:
             times = [r.event.detected_at_utc for r in result.events]
-            live_fixes = load_fixes(db, min(times), max(times))
+            delay = timedelta(seconds=self._stream_delay_s)
+            live_fixes = load_fixes(db, min(times) - delay, max(times))
 
         try:
             for batch in _chunked(result.events, self._batch_size):
@@ -294,7 +304,9 @@ class DetectionPersistenceService:
                         recorded,
                         evidence_root,
                     )
-                    latitude, longitude = _event_location(event, session, live_fixes)
+                    latitude, longitude = _event_location(
+                        event, session, live_fixes, self._stream_delay_s
+                    )
                     recurrence_count = None
                     if latitude is not None and longitude is not None:
                         rec_cfg = self._priority.config.recurrence

@@ -104,7 +104,7 @@ function CameraStartCard() {
         ) : (
           <div className="min-w-[260px] flex-1">
             <label htmlFor="stream-url" className="mb-1 block text-xs font-medium text-[var(--rg-text-primary)]">
-              Telefon akış adresi (IP Webcam)
+              Telefon akış adresi (yakında: http://…/video · uzakta: rtsp://100.x…)
             </label>
             <input
               id="stream-url"

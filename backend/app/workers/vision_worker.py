@@ -72,7 +72,6 @@ def _is_retryable_error(exc: Exception) -> bool:
     return False
 
 
-
 class _LivePublisher:
     """Throttled publisher of annotated frames and running metrics for live viewers."""
 
@@ -520,8 +519,10 @@ class VisionWorker:
                         result.frames_processed,
                         updated,
                     )
-                elif stopped_by_shutdown and not graceful_stop and (
-                    job.source_type != "IMAGE" or result.frames_processed == 0
+                elif (
+                    stopped_by_shutdown
+                    and not graceful_stop
+                    and (job.source_type != "IMAGE" or result.frames_processed == 0)
                 ):
                     status_after = self._job_queue.mark_failed(
                         finish_db,
@@ -674,7 +675,9 @@ def _build_worker_from_settings(
         fusion_config_path=settings.resolved_fusion_config_path,
     )
     priority_service = PriorityService.from_yaml(settings.resolved_priority_config_path)
-    persistence_service = DetectionPersistenceService(storage, priority_service)
+    persistence_service = DetectionPersistenceService(
+        storage, priority_service, stream_delay_s=settings.live_stream_delay_ms / 1000.0
+    )
 
     def _persist_results(
         db: Session,

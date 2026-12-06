@@ -96,11 +96,73 @@ New-NetFirewallRule -DisplayName "RoadGuard backend 8000" -Direction Inbound -Lo
 - **Aynı hasar birden çok karede görülürse** takip sistemi onu tek tespit olarak kaydeder.
 - **Ön test:** Arabaya binmeden önce aynı kurulumu evde deneyin. Telefonu masaya koyup bir çatlak/çukur fotoğrafına tutmak yeterli; GPS kartı yeşil olmalı ve görüntü akmalı.
 
+## 5. Uzaktan mod: laptop evde/yurtta, telefon arabada
+
+Laptopun araçta olması gerekmez. Telefon, mobil internet üzerinden yurttaki laptopa bağlanır. Yurt ağı dışarıdan doğrudan erişime kapalı olduğu için **Tailscale** kullanılır: ücretsiz bir özel VPN'dir ve iki cihazı nerede olurlarsa olsunlar aynı ağdaymış gibi bağlar. Port yönlendirme gerekmez.
+
+```
+Telefon (araç, mobil veri) ── Tailscale ──► Laptop (yurt, şarjda, uyku kapalı)
+ IP Webcam  ── H.264 (RTSP) ─────────────►  worker
+ GPSLogger  ── konum ─────────────────────►  backend
+ Tarayıcı   ◄── arayüz (oturumu başlatmak için)
+```
+
+### Bir kerelik
+
+1. **Tailscale kurulumu:** https://tailscale.com adresinden laptopa (Windows), telefona da Play Store'dan kurun. İkisinde de **aynı hesapla** giriş yapın. Her cihaz `100.x.y.z` biçiminde sabit bir adres alır; adresler Tailscale uygulamasında görünür.
+2. **Güvenlik duvarı:** Yönetici PowerShell'de arayüz portunu da açın:
+   ```powershell
+   New-NetFirewallRule -DisplayName "RoadGuard 8000+5173" -Direction Inbound -LocalPort 8000,5173 -Protocol TCP -Action Allow -Profile Private,Public
+   ```
+3. **Uyku modunu kapatın:** Laptop sürüş boyunca açık kalmalı. Şarja takılıyken uyku modu:
+   ```powershell
+   powercfg /change standby-timeout-ac 0
+   ```
+4. **Gecikme düzeltmesi:** `.env` dosyasına `LIVE_STREAM_DELAY_MS=1000` satırını ekleyin. Görüntü laptopa yaklaşık 1 saniye gecikmeyle ulaşır; bu ayar her tespitin konumunu o kadar geriye kaydırarak düzeltir. Düzeltme olmazsa 50 km/sa'te tespitler haritada yaklaşık 14 m ileri kayar.
+
+### Telefon ayarları (uzaktan mod)
+
+**IP Webcam:**
+- **Çözünürlük:** 1280x720, mobil veri kısıtlıysa 960x540. **Ses:** kapalı. Ayrıca **"Run in background"** seçeneğini açın.
+- **Akış formatı:** Mobil veride MJPEG (`/video`) değil **RTSP/H.264** kullanın; veri kullanımı 5-6 kat azalır.
+  - Sunucu açıkken telefonun tarayıcısında `http://127.0.0.1:8080` adresine girin; RTSP adresi orada yazar. Genellikle `rtsp://TELEFON-IP:8080/h264_ulaw.sdp` biçimindedir.
+  - Adresi önce laptopta **VLC** ile deneyin (Medya → Ağ Akışını Aç). VLC'de görüntü geliyorsa sistem de alır.
+
+**GPSLogger:** URL'de laptopun **Tailscale adresini** kullanın:
+```
+http://LAPTOP-100.x:8000/api/v1/gps/ingest?token=GPS_INGEST_TOKEN&lat=%LAT&lon=%LON&timestamp=%TIMESTAMP&acc=%ACC&spd=%SPD
+```
+
+### Her sürüşte
+
+1. **Yurtta, çıkmadan önce:** Laptop şarjda ve Tailscale açık olsun. Üç pencereyi başlatın:
+   ```powershell
+   .\scripts\dev-backend.ps1 -Lan
+   .\scripts\dev-worker.ps1
+   .\scripts\dev-frontend.ps1 -Lan
+   ```
+2. **Arabada, hareket etmeden önce:**
+   1. Telefonda Tailscale'i açın, ardından IP Webcam'de **Start server**'a basın ve GPSLogger'ı başlatın.
+   2. Telefonun tarayıcısında `http://LAPTOP-100.x:5173` adresini açıp giriş yapın.
+   3. **Analizler → Kamera ile Canlı Analiz** bölümünde **Kaynak** olarak "Telefon kamerası (araç)" seçin.
+   4. **Akış adresi** alanına `rtsp://TELEFON-100.x:8080/h264_ulaw.sdp` girin ve **Kamerayı Başlat**'a basın.
+   5. Telefon GPS kartı yeşil olunca telefonu tutucuya yerleştirin.
+3. **Sürüş sırasında telefona dokunmayın.** Canlı izlemeye gerek yok: tespitler laptopa kaydedilir, haritada sonradan görülür. Canlı görüntüyü telefonda açık tutmak ayrıca veri harcar.
+4. **Dönüşte:** Telefondan ya da laptoptan **Durdur ve Kaydet**'e basın.
+
+### Bilmeniz gerekenler
+
+- **Veri kullanımı:** RTSP/H.264 720p ile saatte yaklaşık **0,7-1,5 GB**. MJPEG kullanılırsa saatte 5 GB'ı geçer.
+- **Çekim gücü:** Zayıf çekimde kareler atlanır. 15 saniyeden uzun kopmada oturum kapanır; o ana kadarki tespitler kaydedilmiş olur. Tekrar başlatmak için arabayı durdurup oturumu yeniden açın.
+- **Tespit hızı:** Laptop, mobil bağlantının taşıyabildiği kadar kareyi işler; genellikle saniyede 10-20 kare.
+- **Konum:** GPS telefonun saatiyle gelir; görüntü gecikmesini `LIVE_STREAM_DELAY_MS` ayarı düzeltir.
+
 ## Sorun giderme
 
 | Belirti | Çözüm |
 |---|---|
 | "Telefon kamerası akışına bağlanılamadı" | Laptop telefonun hotspot'una bağlı mı? IP Webcam'de sunucu açık mı? Adres `/video` ile bitiyor mu? |
 | GPS kartı "Henüz konum gelmedi" | Backend `-Lan` ile mi başlatıldı? Güvenlik duvarı kuralı eklendi mi? URL'deki token `.env` ile aynı mı? |
+| Uzaktan modda akışa bağlanılamıyor | Telefonda ve laptopta Tailscale açık mı? Adres `100.` ile mi başlıyor? Adresi VLC ile deneyin. |
 | GPS kartı "Canlı GPS kapalı" | `.env` dosyasında `GPS_INGEST_TOKEN` boş; doldurup backend'i yeniden başlatın. |
 | Görüntü akıyor ama geride kalıyor | IP Webcam çözünürlüğünü 1280x720'ye, kaliteyi %60'a düşürün. |

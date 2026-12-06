@@ -48,7 +48,9 @@ def test_gps_ingest_token_status_and_disabled(
     seeded_users: dict[str, User],  # noqa: F811
     clean_fixes,
 ) -> None:
-    base = _make_api_settings(pg_test_url, tmp_storage)
+    base = _make_api_settings(pg_test_url, tmp_storage).model_copy(
+        update={"gps_ingest_token": None}
+    )
     with TestClient(create_app(base)) as off:
         resp = off.get("/api/v1/gps/ingest", params={"token": "x", "lat": 41, "lon": 29})
         assert resp.status_code == 404

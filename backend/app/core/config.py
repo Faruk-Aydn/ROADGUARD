@@ -3,7 +3,7 @@
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import model_validator
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import URL
 
@@ -49,6 +49,9 @@ class Settings(BaseSettings):
     vision_min_track_frames: int = 3
     # Shared secret for the phone GPS logger (GPSLogger 'custom URL'); empty = live GPS off.
     gps_ingest_token: str | None = None
+    # Phone stream latency to the worker (remote/Tailscale ~800-1500 ms; hotspot ~0).
+    # Camera detections are located at detected_at minus this, matching phone GPS time.
+    live_stream_delay_ms: int = Field(default=0, ge=0, le=10_000)
     worker_poll_interval_seconds: float = 1.0
     worker_heartbeat_every_n_frames: int = 5
     worker_stale_check_interval_seconds: float = 30.0

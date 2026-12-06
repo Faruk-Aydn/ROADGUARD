@@ -44,6 +44,7 @@ def test_fix_time_falls_back_to_server_clock_on_large_skew() -> None:
         "rtsp://10.0.0.5:8554/live",
         "https://172.20.10.1:8080/video",
         "http://127.0.0.1:8080/video",
+        "rtsp://100.101.12.34:8080/h264_ulaw.sdp",
     ],
 )
 def test_stream_url_accepts_local_network(url: str) -> None:
@@ -70,3 +71,31 @@ def test_stream_url_rejects_non_local_or_unsafe(url: str) -> None:
 
 def test_camera_source_names_are_not_streams() -> None:
     assert stream_url_from_source_name("camera:0") is None
+
+
+def test_remote_stream_delay_shifts_lookup_time() -> None:
+    from roadguard_vision.types import BoundingBox, DamageEvent, DamageType, SourceType
+
+    from app.models import AnalysisSession
+    from app.services.detection_persistence import _event_location
+
+    fixes = [_fix(0, 41.0, 29.0), _fix(2, 41.002, 29.004)]
+    event = DamageEvent(
+        event_key="k",
+        track_id=1,
+        damage_type=DamageType.POTHOLE,
+        raw_class_name="pothole",
+        confidence=0.8,
+        bbox=BoundingBox(x=1, y=1, width=5, height=5),
+        frame_width=10,
+        frame_height=10,
+        detected_at_utc=T0 + timedelta(seconds=2),  # frame arrived 1 s after capture
+        source_type=SourceType.CAMERA,
+        source_name="s",
+    )
+    remote = AnalysisSession(source_type="CAMERA", source_name="stream:http://100.64.1.2:8080/v")
+    local = AnalysisSession(source_type="CAMERA", source_name="camera:0")
+    lat, lon = _event_location(event, remote, fixes, stream_delay_s=1.0)
+    assert lat == pytest.approx(41.001) and lon == pytest.approx(29.002)
+    # Delay applies to phone streams only; a USB camera has no network latency.
+    assert _event_location(event, local, fixes, stream_delay_s=1.0) == (41.002, 29.004)

@@ -10,6 +10,7 @@ without any frame.
 
 from __future__ import annotations
 
+import os
 import threading
 import time
 from collections.abc import Callable
@@ -21,6 +22,13 @@ import cv2
 from roadguard_vision.errors import SourceOpenError
 from roadguard_vision.sources.base import FrameSource
 from roadguard_vision.types import FramePacket, SourceType
+
+
+def _open_ffmpeg(url: str) -> Any:
+    # RTSP over TCP: UDP loses packets on mobile networks / VPN relays (smeared frames).
+    if url.lower().startswith("rtsp://"):
+        os.environ.setdefault("OPENCV_FFMPEG_CAPTURE_OPTIONS", "rtsp_transport;tcp")
+    return cv2.VideoCapture(url, cv2.CAP_FFMPEG)
 
 
 class StreamSource(FrameSource):
@@ -42,7 +50,7 @@ class StreamSource(FrameSource):
         self._url = url
         self._target_width = target_width
         self._target_height = target_height
-        self._capture_factory = capture_factory or (lambda u: cv2.VideoCapture(u, cv2.CAP_FFMPEG))
+        self._capture_factory = capture_factory or _open_ffmpeg
         self._open_timeout_s = open_timeout_s
         self._reconnect_timeout_s = reconnect_timeout_s
         self._frame_wait_s = frame_wait_s
