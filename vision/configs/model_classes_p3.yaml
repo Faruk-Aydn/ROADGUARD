@@ -1,0 +1,13 @@
+# P3 single-class close-up pothole model: P1 fine-tuned on RDD2022 D40 train + CC BY 4.0
+# close-up photos (Roboflow project-ssayl, imacs; scripts/training/build_closeup_mix.py v2).
+# Source: C:/RoadGuardData/runs/finetune/P3_pothole_closeup_v2_640 best.pt (sha256 62655361...).
+# Used only as a single-image ensemble member next to P1 (vision/configs/fusion_v1.yaml).
+model_id: roadguard/pothole-closeup-p3
+weights_sha256: 6265536103fec658298d9ebeb7a55bb6a9d5a8fef0c330e037791056e5ed69aa
+class_subset: true
+
+expected_classes:
+  - pothole
+
+mapping:
+  pothole: {damage_type: POTHOLE, rdd_code: D40}

@@ -33,6 +33,7 @@ Toplam süre ~10 dakika. Tüm sayılar canlı sistemden gelir; hiçbir metrik el
 - Kök neden: hazır modelin "çukur" sınıfı farklı RDD kodlarıyla eğitilmişti; temiz D40 etiketleriyle uzman model eğitildi. Ayrıntı: `docs/reports/a6-5/`.
 - Yüklenen görsellerde çukur modeli TTA (test zamanı çoğaltma) ile çalışır: val'de eşik 0.15'te F1 **0.381 → 0.419**, recall **0.30 → 0.36**. Canlı kamera/video TTA kullanmaz, FPS değişmez.
 - Bulut GPU denemesi (Kaggle T4, yolo11m @1024): çukur AP@50 **0.395** (P1: 0.364, P1+TTA: 0.389) ama ~4 kat yavaş. Kazanç TTA'ya göre 0.006 olduğu için hızlı model + TTA seçildi. Ayrıntı: `docs/reports/a6-5/p1_inference_quickwins.json`.
+- Yakın çekim/elde çekilmiş çukur fotoğrafları için yüklenen görsellerde ikinci bir çukur modeli (P3) devrede: yakın çekim testinde recall **0.24 → 0.48**, F1 **0.354 → 0.567**; araç kamerası (RDD) doğrulamasında F1 0.412 → 0.404 (pratikte aynı). P3 tek başına RDD'de geriledi (AP@50 0.364 → 0.309), bu yüzden P1'in yerine değil yanına, yalnız yüklenen görsellerde kullanılıyor. Ayrıntı: `docs/reports/a6-5/p3_closeup_ensemble.json`.
 - Bilinen sınır: çukur recall'ı canlıda ~0.30 (yüksek kesinlik tercih edildi).
 
 ## Bir şey ters giderse

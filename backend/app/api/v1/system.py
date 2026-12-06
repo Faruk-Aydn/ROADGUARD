@@ -184,6 +184,7 @@ class FusionMemberInfo(BaseModel):
     use_classes: list[str]
     min_confidence: float | None
     tta: bool = False  # test-time augmentation on uploaded images only
+    single_frame_only: bool = False  # uploads only, never live camera / video
 
 
 class ModelInfoResponse(BaseModel):
@@ -296,6 +297,7 @@ def get_model_info(
                     use_classes=[str(c) for c in member.get("use_classes") or []],
                     min_confidence=member.get("min_confidence"),
                     tta=bool(member.get("tta", False)),
+                    single_frame_only=bool(member.get("single_frame_only", False)),
                 )
             )
 

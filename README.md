@@ -16,6 +16,7 @@ Kamera, video veya görsel üzerinden yol hasarlarını (çukur ve çatlak) ger�
 | Aynı noktadaki tespit geçmişi (15 m, öncelikteki tekrar bileşeniyle aynı yarıçap) | Çalışıyor |
 | PDF hasar raporu: özet, en öncelikli kanıt görselleri, tespit listesi (Türkçe, filtrelere göre) | Çalışıyor |
 | Türkçe kanıt etiketleri; yüklenen görsellerde çukur için TTA | Çalışıyor |
+| Yakın çekim çukur modeli (P3) yüklenen görsellerde P1 ile birlikte | Çalışıyor |
 | Genel Bakış, Raporlama (Recharts) ve Hasar Haritası (Leaflet + OpenStreetMap) | Çalışıyor |
 | GPS: video için GPX izi (tespit başına konum), elle koordinat veya görsel EXIF GPS | Çalışıyor |
 | Bakım önceliği: şiddet, büyüklük ve aynı bölgede tekrar tespit (`config/priority.yaml`) | Çalışıyor |
@@ -96,7 +97,7 @@ cd frontend; npm run build; cd ..
 
 ## Model
 
-Üretimde iki model sınıf bazlı birleştirilir (`VISION_FUSION_CONFIG_PATH=./vision/configs/fusion_v1.yaml`): çatlaklar baseline `rdd2022-yolov8s.pt`'den, çukur ise temiz RDD2022 D40 etiketleriyle eğitilen tek sınıf uzman modelden (`pothole-specialist-p1.pt`) gelir. Eşikler doğrulama kümesinde kalibre edilmiştir.
+Üretimde iki model sınıf bazlı birleştirilir (`VISION_FUSION_CONFIG_PATH=./vision/configs/fusion_v1.yaml`): çatlaklar baseline `rdd2022-yolov8s.pt`'den, çukur ise temiz RDD2022 D40 etiketleriyle eğitilen tek sınıf uzman modelden (`pothole-specialist-p1.pt`) gelir. Eşikler doğrulama kümesinde kalibre edilmiştir. Yüklenen tekil görsellerde buna yakın çekim çukur modeli (`pothole-closeup-p3.pt`, CC BY 4.0 yakın çekim fotoğraflarıyla ince ayar) eklenir ve iki çukur modelinin kutuları NMS ile birleştirilir; canlı kamera/video yalnız P1 kullanır. Ayrıntı: `docs/reports/a6-5/p3_closeup_ensemble.json`.
 
 | Ölçüt (RDD2022 internal_test, 4.641 görsel) | Baseline | **fusion_v1** |
 |---|---:|---:|

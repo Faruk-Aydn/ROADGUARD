@@ -5,6 +5,10 @@
 # pothole tta: single-image uploads only (live camera/video use tracking, no TTA).
 #   val @0.15: P 0.515 R 0.303 F1 0.381 -> TTA P 0.496 R 0.362 F1 0.419
 #   (docs/reports/a6-5/p1_inference_quickwins.json)
+# pothole close-up (P3): single-image ensemble member only (uploads), merged with P1 by NMS.
+#   P1 drops on close-up/handheld photos; P3 alone drops on RDD dashcam val (AP50 0.364 -> 0.309).
+#   Ensemble @ P1 0.15 + P3 0.30 (TTA, val F1): RDD 0.412 -> 0.404, close-up 0.353 -> 0.589
+#   (docs/reports/a6-5/p3_closeup_ensemble.json). Live camera / video stay on P1 only.
 # Member thresholds take precedence over the per-session confidence threshold.
 members:
   - name: cracks-baseline
@@ -18,3 +22,10 @@ members:
     use_classes: [pothole]
     min_confidence: 0.15
     tta: true
+  - name: pothole-closeup-p3
+    weights: models/weights/pothole-closeup-p3.pt
+    classes_config: vision/configs/model_classes_p3.yaml
+    use_classes: [pothole]
+    min_confidence: 0.30
+    tta: true
+    single_frame_only: true

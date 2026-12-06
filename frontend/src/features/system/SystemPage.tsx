@@ -155,6 +155,7 @@ export function SystemPage() {
                 <th scope="col" className="pb-2 font-semibold">Ağırlık</th>
                 <th scope="col" className="pb-2 font-semibold">Sınıflar</th>
                 <th scope="col" className="pb-2 font-semibold">Min. güven</th>
+                <th scope="col" className="pb-2 font-semibold">Kullanım</th>
                 <th scope="col" className="pb-2 font-semibold">Görsel TTA</th>
                 <th scope="col" className="pb-2 font-semibold">Bütünlük</th>
               </tr>
@@ -168,6 +169,7 @@ export function SystemPage() {
                     {f.use_classes.map((c) => RAW_CLASS_LABELS[c] ?? c).join(", ")}
                   </td>
                   <td className="py-2 text-xs">{f.min_confidence ?? "oturum eşiği"}</td>
+                  <td className="py-2 text-xs">{f.single_frame_only ? "Yalnız yüklenen görseller" : "Tüm kaynaklar"}</td>
                   <td className="py-2 text-xs">{f.tta ? "Açık (yüklenen görseller)" : "Kapalı"}</td>
                   <td className="py-2 text-xs">
                     {!f.weights_present ? (

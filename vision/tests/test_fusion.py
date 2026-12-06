@@ -238,3 +238,52 @@ def test_single_frame_tta_reaches_predict_but_not_track() -> None:
     detector.track(frame)
     assert calls["predict"]["augment"] is True
     assert "augment" not in calls["track"]
+
+
+def _box_det(conf: float, x: float) -> Detection:
+    return Detection(
+        0, "pothole", DamageType.POTHOLE, conf, BoundingBox(x=x, y=0, width=10, height=10)
+    )
+
+
+def test_single_frame_member_ensembles_on_detect_only() -> None:
+    near = _Fake({0: "pothole"}, [_box_det(0.4, 0), _box_det(0.3, 50)])
+    far = _Fake({0: "pothole"}, [_box_det(0.2, 1), _box_det(0.25, 100)])
+    fusion = FusionDetector(
+        [
+            FusionMember("far", far, frozenset({"pothole"}), min_confidence=0.15),
+            FusionMember(
+                "near", near, frozenset({"pothole"}), min_confidence=0.35, single_frame_only=True
+            ),
+        ]
+    )
+    fusion.load()
+    dets = fusion.detect(None)
+    # near@x=0 (0.4) beats overlapping far@x=1 (0.2); near@x=50 (0.3) is below 0.35.
+    assert sorted((d.bbox.x, d.confidence) for d in dets) == [(0, 0.4), (100, 0.25)]
+    assert len({d.class_id for d in dets}) == 1
+    # Tracking ignores the single-frame member entirely.
+    assert sorted(t.detection.bbox.x for t in fusion.track(None)) == [1, 100]
+
+
+def test_config_allows_shared_class_only_with_single_frame_member() -> None:
+    def member(name: str, **extra: object) -> dict[str, object]:
+        return {
+            "name": name,
+            "weights": f"{name}.pt",
+            "classes_config": f"{name}.yaml",
+            "use_classes": ["pothole"],
+            **extra,
+        }
+
+    FusionConfig.model_validate({"members": [member("a"), member("b", single_frame_only=True)]})
+    with pytest.raises(ValueError, match="more than one member"):
+        FusionConfig.model_validate(
+            {
+                "members": [
+                    member("a"),
+                    member("b", single_frame_only=True),
+                    member("c", single_frame_only=True),
+                ]
+            }
+        )

@@ -1,0 +1,30 @@
+{
+  "date": "2026-12-06",
+  "model": "P3 pothole close-up (models/weights/pothole-closeup-p3.pt)",
+  "training": {
+    "init": "pothole-specialist-p1.pt",
+    "data": "RDD2022 pothole_specialist train + 3815 CC BY 4.0 close-up photos (scripts/training/build_closeup_mix.py v2, 74 RDD-eval near-duplicates dropped)",
+    "recipe": "scripts/training/train_p2_closeup.py: 12 epochs, imgsz 640, AdamW lr0 3e-4, 1.42 h on RTX 3050 4GB"
+  },
+  "ap50_single_model": {
+    "note": "imgsz 640, conf 0.001, iou 0.45; close-up test used once for model choice",
+    "P1": {"rdd_val": 0.3636, "rdd_val_tta": 0.3891, "closeup_val": 0.299, "closeup_val_tta": 0.3439, "closeup_test": 0.2913, "closeup_test_tta": 0.3393},
+    "P3": {"rdd_val": 0.3091, "rdd_val_tta": 0.3186, "closeup_val": 0.6061, "closeup_val_tta": 0.6352, "closeup_test": 0.5838, "closeup_test_tta": 0.6059}
+  },
+  "decision_p3_replaces_p1": "rejected: RDD val AP50 regresses 0.364 -> 0.309 (dashcam domain)",
+  "ensemble_val_precision_recall_f1": {
+    "note": "both members TTA, P1 >= 0.15, P3 >= t3, same-class greedy NMS IoU 0.5, matching IoU 0.5",
+    "P1_only":  {"rdd": [0.504, 0.349, 0.412], "closeup": [0.658, 0.241, 0.353]},
+    "t3_0.20": {"rdd": [0.396, 0.387, 0.392], "closeup": [0.624, 0.580, 0.601]},
+    "t3_0.25": {"rdd": [0.432, 0.366, 0.396], "closeup": [0.657, 0.544, 0.595]},
+    "t3_0.30": {"rdd": [0.462, 0.358, 0.404], "closeup": [0.688, 0.516, 0.589]},
+    "t3_0.35": {"rdd": [0.483, 0.356, 0.410], "closeup": [0.707, 0.475, 0.568]},
+    "t3_0.40": {"rdd": [0.491, 0.353, 0.411], "closeup": [0.713, 0.432, 0.538]},
+    "t3_0.50": {"rdd": [0.501, 0.352, 0.414], "closeup": [0.736, 0.392, 0.511]}
+  },
+  "chosen_operating_point": "P1 0.15 + P3 0.30 (RDD F1 -0.008, close-up F1 +0.236 on val)",
+  "closeup_test_once": {"P1_only": [0.652, 0.242, 0.354], "ensemble_t3_0.30": [0.686, 0.482, 0.567]},
+  "user_upload_check": "s10 handheld photo: P1 no pothole >= 0.15; ensemble finds the large pothole (P3 0.374)",
+  "deployment": "fusion_v1 member pothole-closeup-p3, single_frame_only (uploads); live camera / video keep P1 tracking only",
+  "rdd_internal_test": "not used"
+}

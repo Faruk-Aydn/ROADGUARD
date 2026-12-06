@@ -356,6 +356,7 @@ export interface ModelInfoResponse {
     use_classes: string[];
     min_confidence: number | null;
     tta: boolean;
+    single_frame_only: boolean;
   }[];
 }
 

@@ -3,6 +3,10 @@
 Each member contributes only the classes it is trusted for, with an optional per-member
 minimum confidence. Members run on the same frame; track IDs are namespaced per member so
 the deduplicator never merges tracks from different models.
+
+A `single_frame_only` member runs on single images (uploads) only, never in tracking
+(live camera / video). It may share a class with one tracking member; on single images the
+same-class boxes of both are merged by greedy NMS (higher confidence wins).
 """
 
 from __future__ import annotations
@@ -32,6 +36,8 @@ class FusionMemberConfig(BaseModel):
     imgsz: int | None = Field(default=None, ge=160)
     # Test-time augmentation on single images (uploads); ignored by tracking paths.
     tta: bool = False
+    # Run only in detect() (single images); skipped by track(). May share classes.
+    single_frame_only: bool = False
 
 
 class FusionConfig(BaseModel):
@@ -39,12 +45,16 @@ class FusionConfig(BaseModel):
 
     @model_validator(mode="after")
     def validate_disjoint(self) -> FusionConfig:
-        seen: set[str] = set()
-        for member in self.members:
-            overlap = seen & set(member.use_classes)
-            if overlap:
-                raise ValueError(f"Classes assigned to more than one member: {sorted(overlap)}")
-            seen |= set(member.use_classes)
+        # Tracking stays one-model-per-class; single-image paths may ensemble.
+        for frame_only in (False, True):
+            seen: set[str] = set()
+            for member in self.members:
+                if member.single_frame_only != frame_only:
+                    continue
+                overlap = seen & set(member.use_classes)
+                if overlap:
+                    raise ValueError(f"Classes assigned to more than one member: {sorted(overlap)}")
+                seen |= set(member.use_classes)
         return self
 
 
@@ -61,6 +71,31 @@ class FusionMember:
     detector: BaseDetector
     use_classes: frozenset[str]
     min_confidence: float | None = None
+    single_frame_only: bool = False
+
+
+MERGE_IOU = 0.5
+
+
+def _iou(a: Detection, b: Detection) -> float:
+    ax2, ay2 = a.bbox.x + a.bbox.width, a.bbox.y + a.bbox.height
+    bx2, by2 = b.bbox.x + b.bbox.width, b.bbox.y + b.bbox.height
+    iw = max(0.0, min(ax2, bx2) - max(a.bbox.x, b.bbox.x))
+    ih = max(0.0, min(ay2, by2) - max(a.bbox.y, b.bbox.y))
+    inter = iw * ih
+    union = a.bbox.width * a.bbox.height + b.bbox.width * b.bbox.height - inter
+    return inter / union if union > 0 else 0.0
+
+
+def merge_same_class(dets: list[Detection], iou_threshold: float = MERGE_IOU) -> list[Detection]:
+    """Greedy per-class NMS across members: the higher-confidence box of an overlap wins."""
+    kept: list[Detection] = []
+    for det in sorted(dets, key=lambda d: -d.confidence):
+        if all(
+            k.raw_class_name != det.raw_class_name or _iou(k, det) < iou_threshold for k in kept
+        ):
+            kept.append(det)
+    return kept
 
 
 class FusionDetector(BaseDetector):
@@ -72,8 +107,9 @@ class FusionDetector(BaseDetector):
         self._members = members
         self._session_threshold = 0.35
         # One collision-free class index space across members, in config order.
-        ordered = [name for m in members for name in sorted(m.use_classes)]
+        ordered = list(dict.fromkeys(name for m in members for name in sorted(m.use_classes)))
         self._canonical_ids = {name: idx for idx, name in enumerate(ordered)}
+        self._shared = len(ordered) < sum(len(m.use_classes) for m in members)
 
     @classmethod
     def from_config(
@@ -107,6 +143,7 @@ class FusionDetector(BaseDetector):
                 ),
                 use_classes=frozenset(m.use_classes),
                 min_confidence=m.min_confidence,
+                single_frame_only=m.single_frame_only,
             )
             for m in config.members
         ]
@@ -167,11 +204,13 @@ class FusionDetector(BaseDetector):
             out.extend(
                 self._canonical(d) for d in member.detector.detect(image) if self._keep(member, d)
             )
-        return out
+        return merge_same_class(out) if self._shared else out
 
     def track(self, image: Any) -> list[TrackedDetection]:
         out: list[TrackedDetection] = []
         for idx, member in enumerate(self._members):
+            if member.single_frame_only:
+                continue
             for tracked in member.detector.track(image):
                 if self._keep(member, tracked.detection):
                     out.append(
