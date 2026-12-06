@@ -14,10 +14,11 @@ EXPECTED_TABLES = {
     "maintenance_records",
     "app_settings",
     "system_errors",
+    "gps_fixes",
 }
 
 
-def test_all_nine_tables_registered_in_metadata() -> None:
+def test_all_tables_registered_in_metadata() -> None:
     assert set(Base.metadata.tables.keys()) == EXPECTED_TABLES
 
 

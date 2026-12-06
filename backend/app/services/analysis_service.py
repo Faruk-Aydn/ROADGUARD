@@ -15,6 +15,7 @@ from app.services.geo import extract_exif_gps, validate_coordinate_pair
 from app.services.gps_track import build_track, parse_gpx
 from app.services.job_queue import JobQueueService
 from app.services.storage_service import IMAGE_EXTENSIONS, StorageService
+from app.services.stream_url import STREAM_PREFIX, validate_stream_url
 
 
 def is_image_filename(filename: str) -> bool:
@@ -203,6 +204,7 @@ class AnalysisService:
         confidence_threshold: float = 0.35,
         latitude: float | None = None,
         longitude: float | None = None,
+        stream_url: str | None = None,
     ) -> AnalysisSession:
         """Queue a live CAMERA session; only one camera session may be active system-wide."""
         if not (0 <= camera_index <= 16):
@@ -218,6 +220,11 @@ class AnalysisService:
                 message="Güven eşiği 0.0 ile 1.0 arasında olmalıdır.",
             )
         location = validate_coordinate_pair(latitude, longitude)
+        source_name = (
+            f"{STREAM_PREFIX}{validate_stream_url(stream_url)}"
+            if stream_url
+            else f"camera:{camera_index}"
+        )
 
         active_camera = db.execute(
             select(AnalysisSession.id)
@@ -237,7 +244,7 @@ class AnalysisService:
 
         session = AnalysisSession(
             source_type=SourceType.CAMERA.value,
-            source_name=f"camera:{camera_index}",
+            source_name=source_name,
             confidence_threshold=confidence_threshold,
             status=SessionStatus.PENDING.value,
             total_frames=None,

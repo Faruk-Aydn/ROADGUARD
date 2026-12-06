@@ -360,6 +360,23 @@ export interface ModelInfoResponse {
   }[];
 }
 
+export interface GpsStatusResponse {
+  configured: boolean;
+  last_fix: {
+    recorded_at: string;
+    latitude: number;
+    longitude: number;
+    accuracy_m: number | null;
+    speed_mps: number | null;
+  } | null;
+  age_s: number | null;
+  fixes_last_minute: number;
+}
+
+export function getGpsStatus(): Promise<GpsStatusResponse> {
+  return requestJson<GpsStatusResponse>("/gps/status");
+}
+
 export function getModelInfo(): Promise<ModelInfoResponse> {
   return requestJson<ModelInfoResponse>("/system/model");
 }
@@ -393,6 +410,8 @@ export interface LiveStatusResponse {
 
 export interface StartLiveParams {
   cameraIndex: number;
+  /** Phone IP camera (in-vehicle); overrides cameraIndex when set. */
+  streamUrl?: string | null;
   confidenceThreshold: number;
   latitude?: number;
   longitude?: number;
@@ -403,6 +422,7 @@ export function startLiveSession(params: StartLiveParams): Promise<AnalysisSessi
     method: "POST",
     body: JSON.stringify({
       camera_index: params.cameraIndex,
+      stream_url: params.streamUrl || null,
       confidence_threshold: params.confidenceThreshold,
       latitude: params.latitude ?? null,
       longitude: params.longitude ?? null,

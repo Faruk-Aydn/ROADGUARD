@@ -47,6 +47,8 @@ class Settings(BaseSettings):
     # single model_weights_path/model_classes_config_path pair when set.
     vision_fusion_config_path: str | None = None
     vision_min_track_frames: int = 3
+    # Shared secret for the phone GPS logger (GPSLogger 'custom URL'); empty = live GPS off.
+    gps_ingest_token: str | None = None
     worker_poll_interval_seconds: float = 1.0
     worker_heartbeat_every_n_frames: int = 5
     worker_stale_check_interval_seconds: float = 30.0

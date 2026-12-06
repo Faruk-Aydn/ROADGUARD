@@ -48,6 +48,8 @@ export function MapPage() {
     queryKey: ["map", "incidents", mapFilters],
     queryFn: () => getMapIncidents(mapFilters),
     retry: false,
+    // New in-vehicle detections appear while driving (worker checkpoints every ~15 s).
+    refetchInterval: 15_000,
   });
 
   const items = incidentsQuery.data?.items ?? [];

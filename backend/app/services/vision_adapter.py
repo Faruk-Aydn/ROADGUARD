@@ -13,6 +13,7 @@ from roadguard_vision.pipeline.pipeline import RecordedEvent, VisionPipeline
 from roadguard_vision.sources.base import FrameSource
 from roadguard_vision.sources.camera import CameraSource
 from roadguard_vision.sources.image import ImageSource
+from roadguard_vision.sources.stream import StreamSource
 from roadguard_vision.sources.video import VideoFileSource
 from roadguard_vision.storage.evidence_writer import EvidenceWriter
 from roadguard_vision.types import FrameResult
@@ -21,6 +22,7 @@ from app.core.config import REPO_ROOT
 from app.models.analysis_session import AnalysisSession
 from app.models.enums import SourceType
 from app.services.storage_service import IMAGE_EXTENSIONS, StorageService
+from app.services.stream_url import stream_url_from_source_name
 
 
 def parse_camera_index(source_name: str) -> int:
@@ -63,10 +65,12 @@ class VisionAdapter:
         detector: BaseDetector | None = None,
         evidence_writer_factory: Callable[[Path], EvidenceWriter] | None = None,
         camera_source_factory: Callable[[int], FrameSource] | None = None,
+        stream_source_factory: Callable[[str], FrameSource] | None = None,
         fusion_config_path: Path | str | None = None,
     ) -> None:
         self._storage = storage_service
         self._camera_source_factory = camera_source_factory or (lambda idx: CameraSource(idx))
+        self._stream_source_factory = stream_source_factory or (lambda url: StreamSource(url))
         self._device_preference = device
         self._min_track_frames = min_track_frames
         self._evidence_writer_factory = evidence_writer_factory or (
@@ -113,6 +117,9 @@ class VisionAdapter:
 
     def _build_source(self, session: AnalysisSession) -> FrameSource:
         if session.source_type == SourceType.CAMERA.value:
+            stream_url = stream_url_from_source_name(session.source_name)
+            if stream_url is not None:
+                return self._stream_source_factory(stream_url)
             return self._camera_source_factory(parse_camera_index(session.source_name))
 
         if not session.input_file_path:

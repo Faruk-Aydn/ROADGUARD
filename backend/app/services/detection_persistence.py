@@ -27,6 +27,7 @@ from app.models.enums import (
 from app.models.evidence import Evidence
 from app.services.geo import count_nearby_detections
 from app.services.gps_track import location_at
+from app.services.live_gps import Fix, load_fixes, locate
 from app.services.priority_service import PriorityResult, PriorityService
 from app.services.storage_service import StorageService
 from app.services.vision_adapter import VisionExecutionResult
@@ -35,11 +36,16 @@ logger = logging.getLogger(__name__)
 
 
 def _event_location(
-    event: DamageEvent, session: AnalysisSession
+    event: DamageEvent, session: AnalysisSession, live_fixes: list[Fix] | None = None
 ) -> tuple[float | None, float | None]:
     """Prefer per-frame GPS from the vision event; fall back to the session-level location."""
     if event.latitude is not None and event.longitude is not None:
         return event.latitude, event.longitude
+    if live_fixes:
+        # In-vehicle camera: phone GPS at the moment of detection.
+        located = locate(live_fixes, event.detected_at_utc)
+        if located is not None:
+            return located
     if session.gps_track:
         # Per-frame position from the GPX track; never fall back to a single session point.
         if event.video_position_ms is None:
@@ -161,11 +167,14 @@ class DetectionPersistenceService:
         event: DamageEvent,
         session: AnalysisSession,
         priority: PriorityResult,
+        location: tuple[float | None, float | None] | None = None,
     ) -> dict[str, Any]:
         event_key = event.event_key.strip()
         if not event_key or len(event_key) > 128:
             raise ValueError(f"Geçersiz event_key uzunluğu: {event.event_key!r}")
 
+        if location is None:
+            location = _event_location(event, session)
         mapped_damage = DamageType(event.damage_type.value).value
         mapped_source = SourceType(event.source_type.value).value
 
@@ -193,8 +202,8 @@ class DetectionPersistenceService:
             "frame_width": int(event.frame_width),
             "frame_height": int(event.frame_height),
             "video_position_ms": event.video_position_ms,
-            "latitude": _event_location(event, session)[0],
-            "longitude": _event_location(event, session)[1],
+            "latitude": location[0],
+            "longitude": location[1],
             "detected_at": event.detected_at_utc,
             "source_type": mapped_source,
             # User-facing upload name (session); the event carries the storage file name.
@@ -272,6 +281,11 @@ class DetectionPersistenceService:
         mismatched_duplicate_count = 0
         candidate_files_for_cleanup: list[str] = []
 
+        live_fixes: list[Fix] = []
+        if session.source_type == SourceType.CAMERA.value:
+            times = [r.event.detected_at_utc for r in result.events]
+            live_fixes = load_fixes(db, min(times), max(times))
+
         try:
             for batch in _chunked(result.events, self._batch_size):
                 for recorded in batch:
@@ -280,7 +294,7 @@ class DetectionPersistenceService:
                         recorded,
                         evidence_root,
                     )
-                    latitude, longitude = _event_location(event, session)
+                    latitude, longitude = _event_location(event, session, live_fixes)
                     recurrence_count = None
                     if latitude is not None and longitude is not None:
                         rec_cfg = self._priority.config.recurrence
@@ -303,7 +317,9 @@ class DetectionPersistenceService:
                         frame_width=event.frame_width,
                         frame_height=event.frame_height,
                     )
-                    values = self._map_event_to_detection_values(event, session, priority)
+                    values = self._map_event_to_detection_values(
+                        event, session, priority, (latitude, longitude)
+                    )
 
                     insert_stmt = (
                         pg_insert(Detection)

@@ -30,16 +30,26 @@ function formatTimestamp(iso: string): string {
   }
 }
 
+const STREAM_URL_KEY = "roadguard.streamUrl";
+const DEFAULT_STREAM_URL = "http://192.168.43.1:8080/video";
+
 function CameraStartCard() {
   const navigate = useNavigate();
+  const [mode, setMode] = useState<"local" | "phone">(() =>
+    localStorage.getItem(STREAM_URL_KEY) ? "phone" : "local",
+  );
+  const [streamUrl, setStreamUrl] = useState(() => localStorage.getItem(STREAM_URL_KEY) ?? DEFAULT_STREAM_URL);
   const [cameraIndex, setCameraIndex] = useState("0");
   const [cameraConfidence, setCameraConfidence] = useState("0.35");
   const startMutation = useMutation({
-    mutationFn: () =>
-      startLiveSession({
+    mutationFn: () => {
+      if (mode === "phone") localStorage.setItem(STREAM_URL_KEY, streamUrl.trim());
+      return startLiveSession({
         cameraIndex: Number(cameraIndex),
+        streamUrl: mode === "phone" ? streamUrl.trim() : null,
         confidenceThreshold: Number(cameraConfidence),
-      }),
+      });
+    },
     onSuccess: (session) => navigate(`/live-analysis/${session.id}`),
   });
 
@@ -49,7 +59,8 @@ function CameraStartCard() {
         <div>
           <CardTitle>Kamera ile Canlı Analiz</CardTitle>
           <CardDescription>
-            Worker'ın çalıştığı bilgisayara bağlı kamera kullanılır. İşlenmiş görüntü tarayıcıda canlı gösterilir.
+            Bilgisayara bağlı kamera ya da araçta telefon kamerası (IP Webcam) kullanılır. İşlenmiş görüntü
+            canlı gösterilir; telefon GPS'i açıksa her tespit konumuyla haritaya düşer.
           </CardDescription>
         </div>
       </CardHeader>
@@ -61,20 +72,49 @@ function CameraStartCard() {
         }}
       >
         <div>
-          <label htmlFor="camera-index" className="mb-1 block text-xs font-medium text-[var(--rg-text-primary)]">
-            Kamera
+          <label htmlFor="camera-mode" className="mb-1 block text-xs font-medium text-[var(--rg-text-primary)]">
+            Kaynak
           </label>
           <select
-            id="camera-index"
-            value={cameraIndex}
-            onChange={(e) => setCameraIndex(e.target.value)}
+            id="camera-mode"
+            value={mode}
+            onChange={(e) => setMode(e.target.value as "local" | "phone")}
             className="h-10 rounded-lg border border-[var(--rg-border)] bg-white px-3 text-sm"
           >
-            {[0, 1, 2, 3].map((i) => (
-              <option key={i} value={i}>Kamera {i}{i === 0 ? " (varsayılan)" : ""}</option>
-            ))}
+            <option value="local">Bilgisayar kamerası</option>
+            <option value="phone">Telefon kamerası (araç)</option>
           </select>
         </div>
+        {mode === "local" ? (
+          <div>
+            <label htmlFor="camera-index" className="mb-1 block text-xs font-medium text-[var(--rg-text-primary)]">
+              Kamera
+            </label>
+            <select
+              id="camera-index"
+              value={cameraIndex}
+              onChange={(e) => setCameraIndex(e.target.value)}
+              className="h-10 rounded-lg border border-[var(--rg-border)] bg-white px-3 text-sm"
+            >
+              {[0, 1, 2, 3].map((i) => (
+                <option key={i} value={i}>Kamera {i}{i === 0 ? " (varsayılan)" : ""}</option>
+              ))}
+            </select>
+          </div>
+        ) : (
+          <div className="min-w-[260px] flex-1">
+            <label htmlFor="stream-url" className="mb-1 block text-xs font-medium text-[var(--rg-text-primary)]">
+              Telefon akış adresi (IP Webcam)
+            </label>
+            <input
+              id="stream-url"
+              value={streamUrl}
+              onChange={(e) => setStreamUrl(e.target.value)}
+              placeholder={DEFAULT_STREAM_URL}
+              className="h-10 w-full rounded-lg border border-[var(--rg-border)] bg-white px-3 text-sm"
+            />
+          </div>
+        )}
         <div>
           <label htmlFor="camera-conf" className="mb-1 block text-xs font-medium text-[var(--rg-text-primary)]">
             Güven eşiği

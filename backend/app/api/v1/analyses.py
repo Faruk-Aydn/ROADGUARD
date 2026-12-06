@@ -236,6 +236,7 @@ def start_live_session(
         confidence_threshold=payload.confidence_threshold,
         latitude=payload.latitude,
         longitude=payload.longitude,
+        stream_url=payload.stream_url,
     )
     return serialize_session(session, detection_count=0)
 

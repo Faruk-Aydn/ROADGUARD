@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Pause, Play, Radio, Square, WifiOff } from "lucide-react";
+import { MapPin, Pause, Play, Radio, Square, WifiOff } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { Button } from "../../components/ui/Button";
@@ -8,6 +8,7 @@ import { RAW_CLASS_LABELS, formatDateTime, formatPercent } from "../../lib/forma
 import {
   buildStreamUrl,
   cancelAnalysis,
+  getGpsStatus,
   getLiveStatus,
   pauseAnalysis,
   resumeAnalysis,
@@ -22,6 +23,50 @@ function Metric({ label, value }: { label: string; value: string }) {
       <p className="text-xs text-[var(--rg-text-secondary)]">{label}</p>
       <p className="mt-1 text-lg font-bold tabular-nums text-[var(--rg-text-primary)]">{value}</p>
     </div>
+  );
+}
+
+/** Phone GPS feed health during an in-vehicle session (fixes pushed by GPSLogger). */
+export function GpsStatusCard() {
+  const query = useQuery({ queryKey: ["gps", "status"], queryFn: getGpsStatus, refetchInterval: 2000, retry: false });
+  const s = query.data;
+  let tone = "text-[var(--rg-text-secondary)]";
+  let text = "GPS durumu alınamadı";
+  if (s && !s.configured) {
+    text = "Canlı GPS kapalı (.env: GPS_INGEST_TOKEN). Tespitler konumsuz kaydedilir.";
+  } else if (s?.last_fix && s.age_s != null && s.age_s <= 10) {
+    const f = s.last_fix;
+    tone = "text-[#16A34A]";
+    text = [
+      `Canlı · ${s.age_s.toFixed(0)} sn önce`,
+      f.accuracy_m != null ? `±${f.accuracy_m.toFixed(0)} m` : null,
+      f.speed_mps != null ? `${(f.speed_mps * 3.6).toFixed(0)} km/sa` : null,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  } else if (s) {
+    tone = "text-[#DC2626]";
+    text = s.age_s != null
+      ? `Sinyal yok: son konum ${Math.round(s.age_s)} sn önce. Telefonda GPSLogger açık mı?`
+      : "Henüz konum gelmedi. Telefonda GPSLogger'ı başlatın.";
+  }
+  return (
+    <Card>
+      <CardHeader>
+        <div>
+          <CardTitle className="flex items-center gap-2">
+            <MapPin className="h-4 w-4" aria-hidden="true" /> Telefon GPS
+          </CardTitle>
+          <CardDescription>Her tespite, tespit anındaki konum yazılır</CardDescription>
+        </div>
+      </CardHeader>
+      <p className={`text-xs font-medium ${tone}`} data-testid="gps-status">{text}</p>
+      {s?.last_fix && (
+        <p className="mt-1 text-xs tabular-nums text-[var(--rg-text-secondary)]">
+          {s.last_fix.latitude.toFixed(5)}, {s.last_fix.longitude.toFixed(5)} · son 1 dk: {s.fixes_last_minute} konum
+        </p>
+      )}
+    </Card>
   );
 }
 
@@ -160,6 +205,7 @@ export function LiveVideoPanel({ session }: { session: AnalysisSessionItem }) {
           <Metric label="Çukur" value={String(potholes)} />
           <Metric label="Çatlak" value={String(cracks)} />
         </div>
+        {isCamera && <GpsStatusCard />}
         <Card>
           <CardHeader>
             <div>

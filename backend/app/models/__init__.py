@@ -6,6 +6,7 @@ from app.models.app_setting import AppSetting
 from app.models.detection import Detection
 from app.models.detection_status_history import DetectionStatusHistory
 from app.models.evidence import Evidence
+from app.models.gps_fix import GpsFix
 from app.models.maintenance_record import MaintenanceRecord
 from app.models.model_version import ModelVersion
 from app.models.system_error import SystemErrorLog
@@ -18,6 +19,7 @@ __all__ = [
     "Detection",
     "DetectionStatusHistory",
     "Evidence",
+    "GpsFix",
     "MaintenanceRecord",
     "ModelVersion",
     "SystemErrorLog",

@@ -42,6 +42,8 @@ class AnalysisSessionResponse(BaseModel):
 
 class LiveSessionCreateRequest(BaseModel):
     camera_index: int = Field(default=0, ge=0, le=16)
+    # Phone IP camera (in-vehicle), e.g. http://192.168.43.1:8080/video; overrides camera_index.
+    stream_url: str | None = Field(default=None, max_length=240)
     confidence_threshold: float = Field(default=0.35, gt=0.0, le=1.0)
     latitude: float | None = Field(default=None, ge=-90.0, le=90.0)
     longitude: float | None = Field(default=None, ge=-180.0, le=180.0)
