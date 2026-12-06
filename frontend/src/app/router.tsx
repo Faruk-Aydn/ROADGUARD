@@ -10,6 +10,7 @@ import { AnalysesPage } from "../features/analyses/AnalysesPage";
 import { AnalysisDetailPage } from "../features/analyses/AnalysisDetailPage";
 import { DetectionDetailPage } from "../features/analyses/DetectionDetailPage";
 import { DetectionsPage } from "../features/detections/DetectionsPage";
+import { MaintenancePage } from "../features/maintenance/MaintenancePage";
 import { SystemPage } from "../features/system/SystemPage";
 import { SettingsPage } from "../features/settings/SettingsPage";
 import { UsersPage } from "../features/users/UsersPage";
@@ -55,7 +56,7 @@ export function AppRoutes() {
         <Route path="/map" element={<Lazy><MapPage /></Lazy>} />
         <Route path="/live-analysis" element={<AnalysesPage />} />
         <Route path="/live-analysis/:sessionId" element={<AnalysisDetailPage />} />
-        <Route path="/maintenance" element={<Navigate to="/detections?status=PLANNED" replace />} />
+        <Route path="/maintenance" element={<MaintenancePage />} />
         <Route path="/reports" element={<Lazy><ReportsPage /></Lazy>} />
         <Route path="/system" element={<SystemPage />} />
         <Route

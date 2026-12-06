@@ -7,6 +7,10 @@ import type {
   AnalysisStatusValue,
   DetectionDetailResponse,
   NearbyDetectionsResponse,
+  WorkOrder,
+  WorkOrderFilter,
+  WorkOrderInput,
+  WorkOrderListResponse,
   EvidenceVariant,
   StatusHistoryItem,
 } from "../types/analysis";
@@ -243,6 +247,21 @@ export function getDetectionDetail(detectionId: number | string): Promise<Detect
 
 export function getNearbyDetections(detectionId: number | string): Promise<NearbyDetectionsResponse> {
   return requestJson<NearbyDetectionsResponse>(`/detections/${detectionId}/nearby`);
+}
+
+export function getWorkOrder(detectionId: number | string): Promise<WorkOrder | null> {
+  return requestJson<WorkOrder | null>(`/detections/${detectionId}/work-order`);
+}
+
+export function saveWorkOrder(detectionId: number | string, input: WorkOrderInput): Promise<WorkOrder> {
+  return requestJson<WorkOrder>(`/detections/${detectionId}/work-order`, {
+    method: "PUT",
+    body: JSON.stringify(input),
+  });
+}
+
+export function listWorkOrders(status: WorkOrderFilter): Promise<WorkOrderListResponse> {
+  return requestJson<WorkOrderListResponse>(`/maintenance/work-orders?status=${status}`);
 }
 
 export function buildEvidenceUrl(evidenceId: number, variant: EvidenceVariant): string {

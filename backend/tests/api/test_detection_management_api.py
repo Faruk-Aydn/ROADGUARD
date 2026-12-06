@@ -384,3 +384,84 @@ def test_nearby_lists_same_damage_point_scoped_and_within_radius(
     _login(api, "admin", "AdminPass123!")
     keys = {i["event_key"] for i in api.get(f"/api/v1/detections/{base}/nearby").json()["items"]}
     assert keys == {f"a7-{world['s1']}-10", f"a7-{world['s2']}-11"}
+
+
+def test_work_order_lifecycle_plan_list_and_scope(
+    api: TestClient, world: dict[str, int], pg_engine: Engine
+) -> None:
+    factory = create_session_factory(pg_engine)
+    with factory() as db:
+        ids = dict(
+            db.execute(
+                text("SELECT event_key, id FROM detections WHERE event_key LIKE 'a7-%'")
+            ).all()
+        )
+    det0, det2 = ids[f"a7-{world['s1']}-0"], ids[f"a7-{world['s1']}-2"]
+    other = ids[f"a7-{world['s2']}-3"]
+
+    h = _login(api, "op1", "OpOnePass123!")
+    assert api.get(f"/api/v1/detections/{det0}/work-order").json() is None
+
+    created = api.put(
+        f"/api/v1/detections/{det0}/work-order",
+        json={"team": "Asfalt Ekibi 2", "planned_date": "2020-01-15", "estimated_cost": "12500.50"},
+        headers=h,
+    )
+    assert created.status_code == 200, created.text
+    wo = created.json()
+    assert wo["status"] == "PLANNED" and wo["overdue"] is True
+    assert wo["estimated_cost"] == 12500.5 and wo["created_by_name"] == "A7 Op1"
+
+    detail = api.get(f"/api/v1/detections/{det0}").json()
+    assert detail["status"] == "PLANNED"
+    assert detail["status_history"][-1]["description"] == (
+        "İş emri oluşturuldu: Asfalt Ekibi 2, 15.01.2020"
+    )
+
+    assert (
+        api.put(
+            f"/api/v1/detections/{det2}/work-order", json={"estimated_cost": "-1"}, headers=h
+        ).status_code
+        == 422
+    )
+    api.put(f"/api/v1/detections/{det2}/work-order", json={"planned_date": "2999-01-01"}, headers=h)
+
+    plan = api.get("/api/v1/maintenance/work-orders").json()
+    assert [i["detection_id"] for i in plan["items"]] == [det0, det2]  # soonest first
+    assert plan["summary"] == {
+        "total": 2,
+        "open": 2,
+        "overdue": 1,
+        "completed": 0,
+        "estimated_cost_open": 12500.5,
+        "actual_cost_completed": 0.0,
+    }
+    overdue = api.get("/api/v1/maintenance/work-orders", params={"status": "overdue"}).json()
+    assert [i["detection_id"] for i in overdue["items"]] == [det0]
+
+    # Completing the detection completes its work order
+    api.put(
+        f"/api/v1/detections/{det0}/work-order",
+        json={"team": "Asfalt Ekibi 2", "planned_date": "2020-01-15", "actual_cost": "11000"},
+        headers=h,
+    )
+    assert (
+        api.patch(
+            f"/api/v1/detections/{det0}/status", json={"status": "COMPLETED"}, headers=h
+        ).status_code
+        == 200
+    )
+    done = api.get("/api/v1/maintenance/work-orders", params={"status": "completed"}).json()
+    assert done["items"][0]["completed_at"] is not None
+    assert done["summary"]["actual_cost_completed"] == 11000.0
+    assert done["summary"]["overdue"] == 0
+
+    # Another operator's detection: no access, and not in op1's plan
+    assert api.put(f"/api/v1/detections/{other}/work-order", json={}, headers=h).status_code == 403
+    h = _login(api, "op2", "OpTwoPass123!")
+    assert (
+        api.get("/api/v1/maintenance/work-orders", params={"status": "all"}).json()["summary"][
+            "total"
+        ]
+        == 0
+    )

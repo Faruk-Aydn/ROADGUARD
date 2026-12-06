@@ -25,6 +25,7 @@ import {
   updateDetectionStatus,
 } from "../../services/apiClient";
 import type { DetectionDetailResponse, EvidenceVariant } from "../../types/analysis";
+import { WorkOrderCard } from "../maintenance/WorkOrderCard";
 import { NearbyDetections } from "./NearbyDetections";
 
 const COMPONENT_LABELS: Record<string, string> = {
@@ -113,6 +114,8 @@ export function DetectionDetailPage() {
     void queryClient.invalidateQueries({ queryKey: ["detections", "list"] });
     void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
     void queryClient.invalidateQueries({ queryKey: ["map"] });
+    void queryClient.invalidateQueries({ queryKey: ["maintenance"] });
+    void queryClient.invalidateQueries({ queryKey: ["detections", "work-order"] });
   };
 
   const statusMutation = useMutation({
@@ -333,6 +336,8 @@ export function DetectionDetailPage() {
           </ol>
         </Card>
       </div>
+
+      <WorkOrderCard det={det} />
 
       <NearbyDetections det={det} />
 

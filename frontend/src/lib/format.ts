@@ -95,3 +95,16 @@ export function dateInputToIso(value: string, endOfDay: boolean): string | undef
   // Turkey has a fixed UTC+03:00 offset (no DST since 2016).
   return new Date(`${value}T${endOfDay ? "23:59:59.999" : "00:00:00.000"}+03:00`).toISOString();
 }
+
+const TRY_FORMAT = new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY", maximumFractionDigits: 2 });
+
+export function formatTry(value: number | null | undefined): string {
+  return value == null ? "—" : TRY_FORMAT.format(value);
+}
+
+/** "2026-12-06" -> "06.12.2026" (calendar date, no timezone shift). */
+export function formatPlainDate(value: string | null | undefined): string {
+  if (!value) return "—";
+  const [y, m, d] = value.split("-");
+  return `${d}.${m}.${y}`;
+}

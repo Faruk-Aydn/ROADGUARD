@@ -4,14 +4,33 @@ from __future__ import annotations
 
 import csv
 import io
+import os
 from pathlib import Path
 
 import pytest
 
 from e2e.conftest import E2E_EMAIL, E2E_PASSWORD
 
-PAGES = ["/", "/live-analysis", "/detections", "/map", "/reports", "/system", "/users", "/settings"]
+PAGES = [
+    "/",
+    "/live-analysis",
+    "/detections",
+    "/map",
+    "/reports",
+    "/system",
+    "/users",
+    "/settings",
+    "/maintenance",
+]
 VIEWPORTS = {"desktop": {"width": 1440, "height": 900}, "mobile": {"width": 390, "height": 844}}
+
+
+def _shot(page, name: str) -> None:  # noqa: ANN001
+    """Save a full-page screenshot when E2E_SCREENSHOTS=<dir> is set (manual visual review)."""
+    out = os.environ.get("E2E_SCREENSHOTS")
+    if out:
+        Path(out).mkdir(parents=True, exist_ok=True)
+        page.screenshot(path=str(Path(out) / f"{name}.png"), full_page=True)
 
 
 def _login(page, base_url: str) -> None:  # noqa: ANN001
@@ -85,6 +104,23 @@ def test_detection_list_csv_detail_status_and_note(page, base_url, tmp_path: Pat
     # Same damage point history (3 seeded detections within the 15 m radius)
     page.get_by_text("Aynı Noktadaki Tespit Geçmişi").wait_for()
     assert "Bu noktada toplam 3 tespit" in page.inner_text("body")
+
+    # Work order -> maintenance plan (past date => overdue)
+    detail_url = page.url
+    page.get_by_label("Ekip").fill("Asfalt Ekibi 2")
+    page.get_by_label("Planlanan tarih").fill("2020-01-15")
+    page.get_by_label("Tahmini maliyet (₺)").fill("12500,50")
+    page.get_by_role("button", name="İş Emri Oluştur").click()
+    page.get_by_role("button", name="İş Emrini Güncelle").wait_for(timeout=10_000)
+    _shot(page, "detail_work_order")
+    page.goto(base_url + "/maintenance")
+    page.wait_for_load_state("networkidle")
+    body = page.inner_text("body")
+    assert "Asfalt Ekibi 2" in body and "Gecikmiş" in body
+    assert "12.500,50" in body
+    _shot(page, "maintenance_plan")
+    page.locator("tbody tr").first.click()
+    page.wait_for_url(detail_url)
     assert page.errors == []
 
 

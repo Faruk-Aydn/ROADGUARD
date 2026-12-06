@@ -21,6 +21,8 @@ Toplam süre ~10 dakika. Tüm sayılar canlı sistemden gelir; hiçbir metrik el
 | 3 | Analizler → Kamera | Canlı MJPEG, ölçülen FPS ve gecikme, duraklat/devam/durdur | "FPS ve gecikme ölçülen değerlerdir (RTX 3050'de fusion ~31 FPS)." |
 | 4 | Hasar Tespitleri | Filtre (tür, öncelik, durum), sıralama, CSV dışa aktarma | "Aynı hasar ByteTrack ve olay anahtarıyla bir kez kaydedilir." |
 | 5 | Hasar Detayı | Kanıt görseli, öncelik açıklaması, durum: İncelenecek → Planlandı, not | "Öncelik = şiddet + büyüklük + tekrar; güven skoru önceliğe girmez." |
+| 5b | Hasar Detayı → İş Emri | Ekip + tarih + tahmini maliyet → kaydet (otomatik "Bakım Planlandı"); "Aynı Noktadaki Tespit Geçmişi" kartı | "Aynı çukur 15 m içinde kaç kez görüldüyse burada; öncelikteki tekrar puanı buradan gelir." |
+| 5c | Hasar Tespitleri → Bakım Planı | Açık / geciken iş emirleri, toplam tahmini ve gerçekleşen maliyet | "Belediye ekibi işi buradan takip eder; geciken işler kırmızı." |
 | 6 | Hasar Haritası | Kümelenmiş işaretler, tekrar eden noktalar | "Konum GPX / EXIF / elle girilir; uydurulmaz. Bu sunum verisi DEMO." |
 | 7 | Raporlama | Tür ve durum dağılımı, zaman serisi | |
 | 8 | Model ve Sistem | Ağırlık SHA256 doğrulaması, fusion üyeleri, worker durumu | "Model: baseline çatlaklar + kendi eğittiğimiz çukur uzmanı." |

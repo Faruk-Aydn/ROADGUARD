@@ -49,6 +49,7 @@ from app.schemas.analysis import (
 from app.services.detection_query import DetectionFilters, apply_sort, build_conditions
 from app.services.geo import EARTH_RADIUS_M, haversine_m
 from app.services.priority_service import PriorityService
+from app.services.work_orders import sync_work_order_status
 
 router = APIRouter()
 
@@ -444,6 +445,7 @@ def update_detection_status(
 
     old_status = detection.status
     detection.status = payload.status
+    sync_work_order_status(db, detection)
     db.add(
         DetectionStatusHistory(
             detection_id=detection.id,

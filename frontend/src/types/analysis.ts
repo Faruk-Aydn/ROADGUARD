@@ -139,3 +139,51 @@ export interface NearbyDetectionsResponse {
   radius_m: number;
   items: NearbyDetectionItem[];
 }
+
+export interface WorkOrder {
+  id: number;
+  detection_id: number;
+  status: string;
+  team: string | null;
+  planned_date: string | null;
+  estimated_cost: number | null;
+  actual_cost: number | null;
+  description: string | null;
+  created_by_name: string | null;
+  created_at: string;
+  updated_at: string;
+  completed_at: string | null;
+  overdue: boolean;
+}
+
+export interface WorkOrderInput {
+  team: string | null;
+  planned_date: string | null;
+  estimated_cost: number | null;
+  actual_cost: number | null;
+  description: string | null;
+}
+
+export interface WorkOrderListItem extends WorkOrder {
+  raw_class_name: string;
+  damage_type: string;
+  priority_level: string;
+  priority_score: number;
+  detected_at: string;
+  source_name: string;
+  source_type: string;
+}
+
+export interface WorkOrderListResponse {
+  items: WorkOrderListItem[];
+  summary: {
+    total: number;
+    open: number;
+    overdue: number;
+    completed: number;
+    estimated_cost_open: number;
+    actual_cost_completed: number;
+  };
+}
+
+export type WorkOrderFilter = "open" | "overdue" | "completed" | "all";

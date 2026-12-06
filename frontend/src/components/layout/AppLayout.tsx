@@ -27,7 +27,10 @@ export function AppLayout({ user, onLogout, loggingOut = false }: AppLayoutProps
   });
 
   const activeNav = findNavItemByPath(location.pathname);
-  const pageTitle = activeNav?.label ?? "RoadGuard";
+  // Pages reached from inside a section (not in the PRD sidebar order) name themselves.
+  const pageTitle = location.pathname.startsWith("/maintenance")
+    ? "Bakım Planı"
+    : (activeNav?.label ?? "RoadGuard");
 
   return (
     <div className="flex min-h-screen bg-[var(--rg-bg)] text-[var(--rg-text-primary)]">

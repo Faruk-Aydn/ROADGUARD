@@ -4,6 +4,7 @@ import logging
 from typing import Any
 
 from fastapi import FastAPI, Request
+from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -57,7 +58,8 @@ def register_exception_handlers(app: FastAPI) -> None:
             content=_error_payload(
                 code="VALIDATION_ERROR",
                 message="İstek verisi doğrulanamadı.",
-                details=exc.errors(),
+                # ctx may hold non-JSON values (Decimal limits, exceptions).
+                details=jsonable_encoder(exc.errors(), custom_encoder={Exception: str}),
             ),
         )
 

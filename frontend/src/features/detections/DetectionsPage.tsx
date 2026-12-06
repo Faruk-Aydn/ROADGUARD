@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, Download, ImageOff, MapPinOff } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, ImageOff, MapPinOff, Wrench } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 
 import { FilterBar } from "../../components/data/FilterBar";
@@ -79,6 +79,14 @@ export function DetectionsPage() {
               Modelin kaydettiği tekilleştirilmiş hasar olayları. Güven skoru öncelik değildir.
             </CardDescription>
           </div>
+          <div className="flex flex-wrap gap-2">
+          <Link
+            to="/maintenance"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--rg-border)] bg-white px-3 text-xs font-medium text-[var(--rg-text-primary)] hover:bg-slate-50"
+          >
+            <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
+            Bakım Planı
+          </Link>
           <a
             href={buildDetectionsExportUrl(apiFilters)}
             download
@@ -87,6 +95,7 @@ export function DetectionsPage() {
             <Download className="h-3.5 w-3.5" aria-hidden="true" />
             CSV Dışa Aktar
           </a>
+          </div>
         </CardHeader>
 
         <FilterBar
