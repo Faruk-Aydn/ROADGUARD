@@ -67,9 +67,7 @@ class YoloRoadDamageDetector(BaseDetector):
 
     def load(self) -> None:
         if not self._weights_path.is_file():
-            raise ModelUnavailableError(
-                f"Model ağırlık dosyası bulunamadı: {self._weights_path}"
-            )
+            raise ModelUnavailableError(f"Model ağırlık dosyası bulunamadı: {self._weights_path}")
 
         expected_sha = self._classes_config.weights_sha256
         if expected_sha:
@@ -166,6 +164,7 @@ class YoloRoadDamageDetector(BaseDetector):
             conf=self._confidence_threshold,
             iou=self._pipeline_config.iou_threshold,
             imgsz=self._pipeline_config.imgsz,
+            augment=self._pipeline_config.single_frame_tta,
             device=self._device,
             batch=1,
             verbose=False,

@@ -30,6 +30,8 @@ class FusionMemberConfig(BaseModel):
     min_confidence: float | None = Field(default=None, gt=0.0, le=1.0)
     # Inference size for this member; models trained at a higher resolution need it.
     imgsz: int | None = Field(default=None, ge=160)
+    # Test-time augmentation on single images (uploads); ignored by tracking paths.
+    tta: bool = False
 
 
 class FusionConfig(BaseModel):
@@ -88,9 +90,12 @@ class FusionDetector(BaseDetector):
         base_pipeline = pipeline_config or PipelineConfig()
 
         def _pipeline_for(m: FusionMemberConfig) -> PipelineConfig:
-            if m.imgsz is None:
-                return base_pipeline
-            return base_pipeline.model_copy(update={"imgsz": m.imgsz})
+            update: dict[str, object] = {}
+            if m.imgsz is not None:
+                update["imgsz"] = m.imgsz
+            if m.tta:
+                update["single_frame_tta"] = True
+            return base_pipeline.model_copy(update=update) if update else base_pipeline
 
         members = [
             FusionMember(

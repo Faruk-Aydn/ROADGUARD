@@ -29,7 +29,9 @@ Toplam süre ~10 dakika. Tüm sayılar canlı sistemden gelir; hiçbir metrik el
 
 - RDD2022 internal_test (4.641 görsel, tek seferlik ölçüm): mAP@50 **0.485 → 0.569**; çukur AP@50 **0.001 → 0.335**.
 - Kök neden: hazır modelin "çukur" sınıfı farklı RDD kodlarıyla eğitilmişti; temiz D40 etiketleriyle uzman model eğitildi. Ayrıntı: `docs/reports/a6-5/`.
-- Bilinen sınır: çukur recall'ı ~0.29 (yüksek kesinlik tercih edildi). Bulut GPU'da daha büyük modelle iyileştirme sürüyor.
+- Yüklenen görsellerde çukur modeli TTA (test zamanı çoğaltma) ile çalışır: val'de eşik 0.15'te F1 **0.381 → 0.419**, recall **0.30 → 0.36**. Canlı kamera/video TTA kullanmaz, FPS değişmez.
+- Bulut GPU denemesi (Kaggle T4, yolo11m @1024): çukur AP@50 **0.395** (P1: 0.364, P1+TTA: 0.389) ama ~4 kat yavaş. Kazanç TTA'ya göre 0.006 olduğu için hızlı model + TTA seçildi. Ayrıntı: `docs/reports/a6-5/p1_inference_quickwins.json`.
+- Bilinen sınır: çukur recall'ı canlıda ~0.30 (yüksek kesinlik tercih edildi).
 
 ## Bir şey ters giderse
 

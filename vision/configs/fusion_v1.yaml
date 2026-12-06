@@ -2,6 +2,9 @@
 # (scripts/model_evaluation/tune_class_thresholds.py); see docs/reports/a6-5.
 #   cracks (baseline): F1-optimal 0.175-0.225  -> 0.20
 #   pothole (P1):      F1-optimal 0.10 (P 0.44) -> 0.15 (P 0.54, R 0.29, F1 0.377)
+# pothole tta: single-image uploads only (live camera/video use tracking, no TTA).
+#   val @0.15: P 0.515 R 0.303 F1 0.381 -> TTA P 0.496 R 0.362 F1 0.419
+#   (docs/reports/a6-5/p1_inference_quickwins.json)
 # Member thresholds take precedence over the per-session confidence threshold.
 members:
   - name: cracks-baseline
@@ -14,3 +17,4 @@ members:
     classes_config: vision/configs/model_classes_p1.yaml
     use_classes: [pothole]
     min_confidence: 0.15
+    tta: true

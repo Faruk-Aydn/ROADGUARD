@@ -3,10 +3,47 @@
   "split": "pothole_specialist val (4641 images, 812 pothole boxes)",
   "protocol": "conf 0.001, iou 0.45, batch 4, RTX 3050 4GB",
   "results": {
-    "imgsz=640 tta=False": {"ap50": 0.3636, "ap50_95": 0.1464, "ms_per_img": 15.8},
-    "imgsz=800 tta=False": {"ap50": 0.3392, "ap50_95": 0.1297, "ms_per_img": 24.3},
-    "imgsz=960 tta=False": {"ap50": 0.2941, "ap50_95": 0.1137, "ms_per_img": 33.6},
-    "imgsz=640 tta=True":  {"ap50": 0.3891, "ap50_95": 0.1592, "ms_per_img": 37.3}
+    "imgsz=640 tta=False": {
+      "ap50": 0.3636,
+      "ap50_95": 0.1464,
+      "ms_per_img": 15.8
+    },
+    "imgsz=800 tta=False": {
+      "ap50": 0.3392,
+      "ap50_95": 0.1297,
+      "ms_per_img": 24.3
+    },
+    "imgsz=960 tta=False": {
+      "ap50": 0.2941,
+      "ap50_95": 0.1137,
+      "ms_per_img": 33.6
+    },
+    "imgsz=640 tta=True": {
+      "ap50": 0.3891,
+      "ap50_95": 0.1592,
+      "ms_per_img": 37.3
+    }
   },
-  "conclusion": "Raising inference resolution without retraining hurts (model trained at 640). TTA gives +0.025 AP50 at ~2.4x cost: candidate only for offline upload analysis, not live camera. Real gains need retraining at higher resolution / larger model (scripts/training/package_for_cloud.py)."
+  "conclusion": "Raising inference resolution without retraining hurts (model trained at 640). TTA gives +0.025 AP50 at ~2.4x cost: candidate only for offline upload analysis, not live camera. Real gains need retraining at higher resolution / larger model (scripts/training/package_for_cloud.py).",
+  "operating_point_conf_0.15": {
+    "protocol": "same val split, conf 0.15 (production threshold), iou 0.45",
+    "tta=False": {
+      "precision": 0.5146,
+      "recall": 0.303,
+      "f1": 0.3814
+    },
+    "tta=True": {
+      "precision": 0.4958,
+      "recall": 0.3621,
+      "f1": 0.4185
+    }
+  },
+  "decision": "fusion_v1 pothole member uses tta: true for single-image uploads (F1 +0.037, recall +0.06). Live camera and video keep the tracking path without TTA (FPS unchanged).",
+  "cloud_c1": {
+    "model": "yolo11m @1024 (Kaggle T4, 61 epochs, time-capped)",
+    "val_ap50": 0.3951,
+    "val_ap50_95": 0.1588,
+    "t4_inference_ms": 69.4,
+    "note": "Best AP50 but ~4x slower and weights were lost with the interactive session; P1+TTA (0.3891) is within 0.006 at half the cost, so it was not pursued."
+  }
 }

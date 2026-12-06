@@ -183,6 +183,7 @@ class FusionMemberInfo(BaseModel):
     sha256_verified: bool
     use_classes: list[str]
     min_confidence: float | None
+    tta: bool = False  # test-time augmentation on uploaded images only
 
 
 class ModelInfoResponse(BaseModel):
@@ -294,6 +295,7 @@ def get_model_info(
                     sha256_verified=bool(m_sha and m_sha == m_cfg.get("weights_sha256")),
                     use_classes=[str(c) for c in member.get("use_classes") or []],
                     min_confidence=member.get("min_confidence"),
+                    tta=bool(member.get("tta", False)),
                 )
             )
 

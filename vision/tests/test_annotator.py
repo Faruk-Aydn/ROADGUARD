@@ -91,3 +91,66 @@ def test_annotator_renders_real_model_detections_on_real_image() -> None:
         assert not np.array_equal(annotated, image)
     finally:
         detector.close()
+
+
+def _pothole(conf: float = 0.88) -> Detection:
+    return Detection(
+        class_id=0,
+        raw_class_name="pothole",
+        damage_type=DamageType.POTHOLE,
+        confidence=conf,
+        bbox=BoundingBox(x=40, y=60, width=120, height=80),
+    )
+
+
+def test_turkish_labels_use_same_wording_as_ui() -> None:
+    from roadguard_vision.pipeline.annotator import class_label
+
+    crack = Detection(
+        class_id=1,
+        raw_class_name="alligator_crack",
+        damage_type=DamageType.CRACK,
+        confidence=0.5,
+        bbox=BoundingBox(x=0, y=0, width=10, height=10),
+    )
+    unknown = Detection(
+        class_id=9,
+        raw_class_name="something_else",
+        damage_type=DamageType.CRACK,
+        confidence=0.5,
+        bbox=BoundingBox(x=0, y=0, width=10, height=10),
+    )
+    assert class_label(_pothole()) == "Çukur"
+    assert class_label(crack) == "Timsah sırtı çatlak"
+    assert class_label(unknown) == "Çatlak"
+
+
+def test_unicode_and_ascii_fallback_renderers_draw_labels_inside_frame() -> None:
+    from roadguard_vision.pipeline.text import TextRenderer, find_font_path
+
+    metrics = FrameMetrics(frame_index=0, inference_ms=12.4, total_ms=20.0, fps=50.0)
+    renderers = [TextRenderer(font_path="")]  # "" -> no font -> cv2 ASCII fallback
+    renderers[0]._path = None  # noqa: SLF001
+    if find_font_path() is not None:
+        renderers.append(TextRenderer())
+        assert renderers[-1].unicode_capable
+    for renderer in renderers:
+        source = np.zeros((240, 320, 3), dtype=np.uint8)
+        annotated = FrameAnnotator(renderer).annotate(
+            source, [TrackedDetection(track_id=7, detection=_pothole())], metrics=metrics
+        )
+        assert annotated.shape == source.shape
+        # label box (pothole red) drawn just above the bbox
+        assert (annotated[40:60, 40:100] == (38, 38, 220)).all(axis=-1).any()
+        # white text pixels exist inside the label
+        assert (annotated[40:60, 40:200] > 200).all(axis=-1).any()
+
+
+def test_label_box_clamped_at_frame_edges() -> None:
+    from roadguard_vision.pipeline.text import TextRenderer
+
+    canvas = np.zeros((30, 60, 3), dtype=np.uint8)
+    x1, y1, x2, y2 = TextRenderer().draw_label(
+        canvas, "Timsah sırtı çatlak %99 #123", (50, 25), size=14, bg_bgr=(1, 2, 3)
+    )
+    assert 0 <= x1 <= x2 <= 60 and 0 <= y1 <= y2 <= 30

@@ -173,3 +173,68 @@ def test_fusion_member_imgsz_overrides_pipeline_resolution() -> None:
     sizes = [m.detector._pipeline_config.imgsz for m in fusion.members]  # noqa: SLF001
     assert sizes == [640, 1024]
     assert fusion.members[1].detector._pipeline_config.device == "cpu"  # noqa: SLF001
+
+
+def test_fusion_member_tta_only_for_flagged_member() -> None:
+    from pathlib import Path
+
+    from roadguard_vision.config import PipelineConfig
+
+    repo = Path(__file__).resolve().parents[2]
+    config = FusionConfig.model_validate(
+        {
+            "members": [
+                {
+                    "name": "cracks",
+                    "weights": "models/weights/rdd2022-yolov8s.pt",
+                    "classes_config": "vision/configs/model_classes.yaml",
+                    "use_classes": ["longitudinal_crack"],
+                },
+                {
+                    "name": "pothole",
+                    "weights": "models/weights/pothole-specialist-p1.pt",
+                    "classes_config": "vision/configs/model_classes_p1.yaml",
+                    "use_classes": ["pothole"],
+                    "tta": True,
+                },
+            ]
+        }
+    )
+    fusion = FusionDetector.from_config(
+        config, base_dir=repo, pipeline_config=PipelineConfig(device="cpu")
+    )
+    flags = [m.detector._pipeline_config.single_frame_tta for m in fusion.members]  # noqa: SLF001
+    assert flags == [False, True]
+
+
+def test_single_frame_tta_reaches_predict_but_not_track() -> None:
+    from pathlib import Path
+
+    import numpy as np
+
+    from roadguard_vision.config import PipelineConfig, load_model_classes_config
+    from roadguard_vision.detectors.yolo_detector import YoloRoadDamageDetector
+
+    repo = Path(__file__).resolve().parents[2]
+    detector = YoloRoadDamageDetector(
+        repo / "models/weights/pothole-specialist-p1.pt",
+        load_model_classes_config(repo / "vision/configs/model_classes_p1.yaml"),
+        PipelineConfig(device="cpu", single_frame_tta=True),
+    )
+    calls: dict[str, dict] = {}
+
+    class _Model:
+        def predict(self, **kw):  # noqa: ANN003, ANN202
+            calls["predict"] = kw
+            return []
+
+        def track(self, **kw):  # noqa: ANN003, ANN202
+            calls["track"] = kw
+            return []
+
+    detector._ensure_loaded = lambda: _Model()  # type: ignore[method-assign]  # noqa: SLF001
+    frame = np.zeros((32, 32, 3), dtype=np.uint8)
+    detector.detect(frame)
+    detector.track(frame)
+    assert calls["predict"]["augment"] is True
+    assert "augment" not in calls["track"]

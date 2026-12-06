@@ -326,6 +326,7 @@ export interface ModelInfoResponse {
     sha256_verified: boolean;
     use_classes: string[];
     min_confidence: number | null;
+    tta: boolean;
   }[];
 }
 

@@ -78,6 +78,9 @@ class PipelineConfig(BaseModel):
     target_width: int = Field(default=1280, ge=320)
     target_height: int = Field(default=720, ge=240)
     imgsz: int = Field(default=640, ge=160)
+    # Test-time augmentation for single-frame (image) analysis only; tracking paths
+    # (live camera, video) never use it because it costs ~2.4x inference time.
+    single_frame_tta: bool = False
 
 
 def resolve_device(requested: str = "auto", *, cuda_available: bool | None = None) -> str:
