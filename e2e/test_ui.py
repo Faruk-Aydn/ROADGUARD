@@ -82,6 +82,9 @@ def test_detection_list_csv_detail_status_and_note(page, base_url, tmp_path: Pat
     page.get_by_label("İnceleme notu").fill("E2E: ekip yönlendirildi")
     page.get_by_role("button", name="Ekle").click()
     page.get_by_text("E2E: ekip yönlendirildi").first.wait_for(timeout=10_000)
+    # Same damage point history (3 seeded detections within the 15 m radius)
+    page.get_by_text("Aynı Noktadaki Tespit Geçmişi").wait_for()
+    assert "Bu noktada toplam 3 tespit" in page.inner_text("body")
     assert page.errors == []
 
 

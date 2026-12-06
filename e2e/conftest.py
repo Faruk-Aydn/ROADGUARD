@@ -115,7 +115,8 @@ def _seed(url: str) -> None:
                     frame_width=640,
                     frame_height=480,
                     latitude=39.9208 + (i % 4) * 0.004,
-                    longitude=32.8541 + (i // 4) * 0.004,
+                    # 4 damage points ~440 m apart, 3 detections each ~4 m apart
+                    longitude=32.8541 + (i // 4) * 0.00005,
                     detected_at=datetime.now(UTC) - timedelta(days=i),
                     source_type="DEMO",
                     source_name="e2e_yol.jpg",

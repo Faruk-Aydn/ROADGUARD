@@ -130,3 +130,12 @@ export interface DetectionDetailResponse extends DetectionListItem {
   session: AnalysisSessionItem | null;
   status_history: StatusHistoryItem[];
 }
+
+export interface NearbyDetectionItem extends DetectionListItem {
+  distance_m: number;
+}
+
+export interface NearbyDetectionsResponse {
+  radius_m: number;
+  items: NearbyDetectionItem[];
+}

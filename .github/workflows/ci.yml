@@ -92,7 +92,7 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - name: Install backend + Playwright
         run: |
-          pip install -e ./backend -e ./vision -r e2e/requirements.txt
+          pip install -e ./backend -e ./vision -r e2e/requirements.txt opencv-python-headless numpy
           python -m playwright install --with-deps chromium
       - name: Build frontend
         working-directory: frontend

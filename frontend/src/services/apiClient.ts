@@ -6,6 +6,7 @@ import type {
   AnalysisSourceType,
   AnalysisStatusValue,
   DetectionDetailResponse,
+  NearbyDetectionsResponse,
   EvidenceVariant,
   StatusHistoryItem,
 } from "../types/analysis";
@@ -238,6 +239,10 @@ export function getAnalysisResults(
 
 export function getDetectionDetail(detectionId: number | string): Promise<DetectionDetailResponse> {
   return requestJson<DetectionDetailResponse>(`/detections/${detectionId}`);
+}
+
+export function getNearbyDetections(detectionId: number | string): Promise<NearbyDetectionsResponse> {
+  return requestJson<NearbyDetectionsResponse>(`/detections/${detectionId}/nearby`);
 }
 
 export function buildEvidenceUrl(evidenceId: number, variant: EvidenceVariant): string {

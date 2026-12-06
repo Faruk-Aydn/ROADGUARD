@@ -25,6 +25,7 @@ import {
   updateDetectionStatus,
 } from "../../services/apiClient";
 import type { DetectionDetailResponse, EvidenceVariant } from "../../types/analysis";
+import { NearbyDetections } from "./NearbyDetections";
 
 const COMPONENT_LABELS: Record<string, string> = {
   severity: "Hasar şiddeti",
@@ -332,6 +333,8 @@ export function DetectionDetailPage() {
           </ol>
         </Card>
       </div>
+
+      <NearbyDetections det={det} />
 
       <ConfirmDialog
         open={pendingStatus !== null}

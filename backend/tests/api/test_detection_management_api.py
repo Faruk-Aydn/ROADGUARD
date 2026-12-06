@@ -349,3 +349,38 @@ def test_system_model_reports_verified_weights_and_classes(
     assert [c["raw_class_name"] for c in body["classes"]] == ["pothole", "longitudinal_crack"]
     assert body["classes"][0]["damage_type"] == "POTHOLE"
     assert str(tmp_path) not in str(body)
+
+
+def test_nearby_lists_same_damage_point_scoped_and_within_radius(
+    api: TestClient, world: dict[str, int], pg_engine: Engine
+) -> None:
+    factory = create_session_factory(pg_engine)
+    with factory() as db:
+        base = db.execute(
+            text("SELECT id FROM detections WHERE event_key = :k"), {"k": f"a7-{world['s1']}-0"}
+        ).scalar_one()
+        no_gps = db.execute(
+            text("SELECT id FROM detections WHERE event_key = :k"), {"k": f"a7-{world['s1']}-1"}
+        ).scalar_one()
+        db.add_all(
+            [
+                # ~8 m north, same owner -> visible to op1
+                _detection(world["s1"], 10, latitude=39.920072, longitude=32.85),
+                # ~8 m east, other operator's session -> only admin sees it
+                _detection(world["s2"], 11, latitude=39.92, longitude=32.850094),
+                # ~40 m away -> outside the 15 m recurrence radius
+                _detection(world["s1"], 12, latitude=39.92036, longitude=32.85),
+            ]
+        )
+        db.commit()
+
+    _login(api, "op1", "OpOnePass123!")
+    body = api.get(f"/api/v1/detections/{base}/nearby").json()
+    assert body["radius_m"] == 15
+    assert [i["event_key"] for i in body["items"]] == [f"a7-{world['s1']}-10"]
+    assert 7 < body["items"][0]["distance_m"] < 9
+    assert api.get(f"/api/v1/detections/{no_gps}/nearby").json()["items"] == []
+
+    _login(api, "admin", "AdminPass123!")
+    keys = {i["event_key"] for i in api.get(f"/api/v1/detections/{base}/nearby").json()["items"]}
+    assert keys == {f"a7-{world['s1']}-10", f"a7-{world['s2']}-11"}

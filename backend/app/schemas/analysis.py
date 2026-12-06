@@ -125,6 +125,17 @@ class DetectionListItemResponse(BaseModel):
     longitude: float | None = None
 
 
+class NearbyDetectionItemResponse(DetectionListItemResponse):
+    distance_m: float
+
+
+class NearbyDetectionsResponse(BaseModel):
+    """Other detections at the same damage point (within radius_m), newest first."""
+
+    radius_m: float
+    items: list[NearbyDetectionItemResponse]
+
+
 class DetectionListResponse(BaseModel):
     items: list[DetectionListItemResponse]
     total: int

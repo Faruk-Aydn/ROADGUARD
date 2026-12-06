@@ -2,8 +2,11 @@
 
 import csv
 import io
+import math
 from collections.abc import Iterator
 from datetime import UTC, datetime
+from functools import lru_cache
+from pathlib import Path
 from typing import Annotated, Literal
 from zoneinfo import ZoneInfo
 
@@ -12,12 +15,13 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user, get_db
+from app.api.deps import get_current_user, get_db, get_settings_dep
 from app.api.v1.analyses import (
     serialize_detection_item,
     serialize_history_item,
     serialize_session,
 )
+from app.core.config import Settings
 from app.core.errors import AppError
 from app.models.analysis_session import AnalysisSession
 from app.models.detection import Detection
@@ -38,9 +42,13 @@ from app.schemas.analysis import (
     DetectionListResponse,
     DetectionNoteCreateRequest,
     DetectionStatusUpdateRequest,
+    NearbyDetectionItemResponse,
+    NearbyDetectionsResponse,
     StatusHistoryItemResponse,
 )
 from app.services.detection_query import DetectionFilters, apply_sort, build_conditions
+from app.services.geo import EARTH_RADIUS_M, haversine_m
+from app.services.priority_service import PriorityService
 
 router = APIRouter()
 
@@ -338,6 +346,70 @@ def get_detection_detail(
         priority_breakdown=detection.priority_breakdown,
         session=session_response,
         status_history=_history_items(db, detection.id),
+    )
+
+
+NEARBY_MAX_ITEMS = 50
+
+
+@lru_cache(maxsize=4)
+def _recurrence_radius_m(config_path: Path) -> float:
+    return float(PriorityService.from_yaml(config_path).config.recurrence.radius_m)
+
+
+@router.get("/{detection_id}/nearby", response_model=NearbyDetectionsResponse)
+def get_nearby_detections(
+    detection_id: int,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+    settings: Annotated[Settings, Depends(get_settings_dep)],
+) -> NearbyDetectionsResponse:
+    """Detections at the same damage point: within the recurrence radius, any time.
+
+    Uses the same radius as recurrence scoring (config/priority.yaml) so the list explains
+    the recurrence component of the priority score. Scoped to what the caller may see.
+    """
+    detection = _get_detection_or_404(db, detection_id)
+    ensure_detection_access(db, detection, current_user)
+    radius = _recurrence_radius_m(settings.resolved_priority_config_path)
+    if detection.latitude is None or detection.longitude is None:
+        return NearbyDetectionsResponse(radius_m=radius, items=[])
+
+    lat, lon = detection.latitude, detection.longitude
+    dlat = math.degrees(radius / EARTH_RADIUS_M)
+    dlon = math.degrees(radius / (EARTH_RADIUS_M * max(math.cos(math.radians(lat)), 1e-6)))
+    candidates = (
+        db.execute(
+            select(Detection)
+            .where(
+                *build_conditions(current_user, DetectionFilters()),
+                Detection.id != detection.id,
+                Detection.latitude.between(lat - dlat, lat + dlat),
+                Detection.longitude.between(lon - dlon, lon + dlon),
+            )
+            .order_by(Detection.detected_at.desc(), Detection.id.desc())
+            .limit(NEARBY_MAX_ITEMS * 4)
+        )
+        .scalars()
+        .all()
+    )
+    nearby = [
+        (d, dist)
+        for d in candidates
+        if (dist := haversine_m(lat, lon, d.latitude, d.longitude)) <= radius  # type: ignore[arg-type]
+    ][:NEARBY_MAX_ITEMS]
+    evidence_by_det, history_by_det = load_related(db, [d.id for d, _ in nearby])
+    return NearbyDetectionsResponse(
+        radius_m=radius,
+        items=[
+            NearbyDetectionItemResponse(
+                **serialize_detection_item(
+                    d, evidence_by_det.get(d.id), history_by_det.get(d.id)
+                ).model_dump(),
+                distance_m=round(dist, 1),
+            )
+            for d, dist in nearby
+        ],
     )
 
 
