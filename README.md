@@ -12,6 +12,10 @@ Kamera, video veya görsel üzerinden yol hasarlarını (çukur ve çatlak) ger�
 | Kanıt görselleri (orijinal, işaretli, küçük resim) yetkili uç noktadan sunulur | Çalışıyor |
 | Hasar Tespitleri: filtre, arama, sıralama, sayfalama, CSV dışa aktarma | Çalışıyor |
 | Hasar Detayı: durum iş akışı (İncelenecek, Planlandı, Tamamlandı, Geçersiz), notlar, geçmiş | Çalışıyor |
+| Bakım iş emri (ekip, planlanan tarih, tahmini/gerçekleşen maliyet) ve Bakım Planı sayfası (geciken işler) | Çalışıyor |
+| Aynı noktadaki tespit geçmişi (15 m, öncelikteki tekrar bileşeniyle aynı yarıçap) | Çalışıyor |
+| PDF hasar raporu: özet, en öncelikli kanıt görselleri, tespit listesi (Türkçe, filtrelere göre) | Çalışıyor |
+| Türkçe kanıt etiketleri; yüklenen görsellerde çukur için TTA | Çalışıyor |
 | Genel Bakış, Raporlama (Recharts) ve Hasar Haritası (Leaflet + OpenStreetMap) | Çalışıyor |
 | GPS: video için GPX izi (tespit başına konum), elle koordinat veya görsel EXIF GPS | Çalışıyor |
 | Bakım önceliği: şiddet, büyüklük ve aynı bölgede tekrar tespit (`config/priority.yaml`) | Çalışıyor |
@@ -84,7 +88,8 @@ Bu betik test veritabanını (`db-test`, port 5433, tmpfs) başlatır. Ardından
 **Tarayıcı (E2E) testleri:** Gerçek Chromium ile giriş, tüm sayfalar (masaüstü + mobil taşma kontrolü), CSV dışa aktarma, durum değiştirme + not ve harita kontrol edilir. Test kendi backend'ini ve derlenmiş frontend'ini başlatır; yalnızca `_test` ile biten veritabanında çalışır. Dev sunucularını (8000/4173) önce kapatın:
 
 ```powershell
-.venv\Scripts\python.exe -m pip install -r e2eequirements.txt; .venv\Scripts\python.exe -m playwright install chromium
+.venv\Scripts\python.exe -m pip install -r e2e
+equirements.txt; .venv\Scripts\python.exe -m playwright install chromium
 cd frontend; npm run build; cd ..
 .venv\Scripts\python.exe -m pytest e2e -q
 ```

@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, Download, ImageOff, MapPinOff, Wrench } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, FileText, ImageOff, MapPinOff, Wrench } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 
 import { FilterBar } from "../../components/data/FilterBar";
@@ -20,6 +20,7 @@ import {
 } from "../../lib/format";
 import {
   buildDetectionsExportUrl,
+  buildDetectionsPdfUrl,
   buildEvidenceUrl,
   listDetections,
 } from "../../services/apiClient";
@@ -87,6 +88,14 @@ export function DetectionsPage() {
             <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
             Bakım Planı
           </Link>
+          <a
+            href={buildDetectionsPdfUrl(apiFilters)}
+            download
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--rg-border)] bg-white px-3 text-xs font-medium text-[var(--rg-text-primary)] hover:bg-slate-50"
+          >
+            <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+            PDF Rapor
+          </a>
           <a
             href={buildDetectionsExportUrl(apiFilters)}
             download

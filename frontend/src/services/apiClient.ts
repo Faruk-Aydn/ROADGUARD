@@ -290,6 +290,11 @@ export function buildDetectionsExportUrl(filters: DetectionFilterParams = {}): s
   return `${resolveApiBaseUrl()}/detections/export${buildQueryString(filters)}`;
 }
 
+/** Turkish A4 PDF (summary, top evidence, list) over the same filters as the CSV export. */
+export function buildDetectionsPdfUrl(filters: DetectionFilterParams = {}): string {
+  return `${resolveApiBaseUrl()}/reports/detections.pdf${buildQueryString(filters)}`;
+}
+
 export function updateDetectionStatus(
   detectionId: number | string,
   status: DetectionStatusValue,

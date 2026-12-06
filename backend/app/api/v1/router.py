@@ -9,6 +9,7 @@ from app.api.v1 import (
     evidence,
     insights,
     maintenance,
+    reports,
     system,
     users,
 )
@@ -21,6 +22,7 @@ api_v1_router.include_router(
     maintenance.detection_router, prefix="/detections", tags=["maintenance"]
 )
 api_v1_router.include_router(maintenance.router, prefix="/maintenance", tags=["maintenance"])
+api_v1_router.include_router(reports.router, prefix="/reports", tags=["reports"])
 api_v1_router.include_router(evidence.router, prefix="/evidence", tags=["evidence"])
 api_v1_router.include_router(system.router, prefix="/system", tags=["system"])
 api_v1_router.include_router(insights.dashboard_router, prefix="/dashboard", tags=["dashboard"])

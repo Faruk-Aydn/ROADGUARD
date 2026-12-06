@@ -465,3 +465,66 @@ def test_work_order_lifecycle_plan_list_and_scope(
         ]
         == 0
     )
+
+
+def test_pdf_report_is_turkish_scoped_and_embeds_evidence(
+    api: TestClient, world: dict[str, int], pg_engine: Engine, tmp_storage: Path
+) -> None:
+    import io
+
+    import cv2
+    import numpy as np
+    from pypdf import PdfReader
+
+    from app.models import Evidence
+
+    factory = create_session_factory(pg_engine)
+    with factory() as db:
+        det0 = db.execute(
+            text("SELECT id FROM detections WHERE event_key = :k"), {"k": f"a7-{world['s1']}-0"}
+        ).scalar_one()
+        rel = f"evidence/s{world['s1']}/ev0.jpg"
+        (tmp_storage / rel).parent.mkdir(parents=True, exist_ok=True)
+        ok, buf = cv2.imencode(".jpg", np.full((120, 160, 3), 90, dtype=np.uint8))
+        assert ok
+        (tmp_storage / rel).write_bytes(buf.tobytes())
+        db.add(
+            Evidence(
+                detection_id=det0,
+                original_image_path=rel,
+                annotated_image_path=rel,
+                thumbnail_path=rel,
+            )
+        )
+        db.commit()
+
+    h = _login(api, "op1", "OpOnePass123!")
+    api.put(
+        f"/api/v1/detections/{det0}/work-order",
+        json={"team": "Asfalt Ekibi 2", "planned_date": "2020-01-15", "estimated_cost": "1500"},
+        headers=h,
+    )
+    resp = api.get("/api/v1/reports/detections.pdf")
+    assert resp.status_code == 200, resp.text
+    assert resp.headers["content-type"] == "application/pdf"
+    assert "roadguard_hasar_raporu_" in resp.headers["content-disposition"]
+    reader = PdfReader(io.BytesIO(resp.content))
+    # normalize whitespace: table cells wrap text across lines
+    body = " ".join(" ".join(page.extract_text() for page in reader.pages).split())
+    for expected in (
+        "Yol Hasarı Raporu",
+        "Hazırlayan: A7 Op1",
+        "Çukur",
+        "Kritik",
+        "İncelenecek",
+        "Asfalt Ekibi 2 · 15.01.2020",
+        "1.500,00 ₺",
+        "Kanıt Görselleri",
+    ):
+        assert expected in body, expected
+    assert sum(len(p.images) for p in reader.pages) == 1
+    assert "op2.mp4" not in body  # other operator's detection is out of scope
+
+    filtered = api.get("/api/v1/reports/detections.pdf", params={"damage_type": "POTHOLE"})
+    text_f = "\n".join(p.extract_text() for p in PdfReader(io.BytesIO(filtered.content)).pages)
+    assert "Tür: Çukur" in text_f and "Boyuna çatlak" not in text_f

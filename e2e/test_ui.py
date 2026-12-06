@@ -92,6 +92,12 @@ def test_detection_list_csv_detail_status_and_note(page, base_url, tmp_path: Pat
     assert len(table) == 13
     assert {r[1] for r in table[1:]} == {"Çukur", "Çatlak"}
 
+    with page.expect_download(timeout=20_000) as pdf_dl:
+        page.get_by_role("link", name="PDF Rapor").click()
+    assert pdf_dl.value.suggested_filename.endswith(".pdf")
+    pdf = Path(pdf_dl.value.path()).read_bytes()
+    assert pdf.startswith(b"%PDF") and len(pdf) > 5_000
+
     rows.first.locator("td").nth(2).click()
     page.wait_for_url("**/detections/*")
     page.wait_for_load_state("networkidle")

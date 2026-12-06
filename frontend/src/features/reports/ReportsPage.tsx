@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { CheckCircle2, Download, Layers, MapPin, Target } from "lucide-react";
+import { CheckCircle2, Download, FileText, Layers, MapPin, Target } from "lucide-react";
 import { useState } from "react";
 
 import {
@@ -24,6 +24,7 @@ import {
 } from "../../lib/format";
 import {
   buildDetectionsExportUrl,
+  buildDetectionsPdfUrl,
   getDashboardSummary,
   getDashboardTrends,
 } from "../../services/apiClient";
@@ -54,16 +55,26 @@ export function ReportsPage() {
         <CardHeader>
           <div>
             <CardTitle>Raporlama</CardTitle>
-            <CardDescription>Seçili filtrelerle hesaplanan istatistikler ve CSV dışa aktarma</CardDescription>
+            <CardDescription>Seçili filtrelerle hesaplanan istatistikler; PDF rapor ve CSV dışa aktarma</CardDescription>
           </div>
-          <a
-            href={buildDetectionsExportUrl(apiFilters)}
-            download
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[var(--rg-blue)] px-3 text-xs font-medium text-white hover:bg-blue-700"
-          >
-            <Download className="h-3.5 w-3.5" aria-hidden="true" />
-            CSV Dışa Aktar
-          </a>
+          <div className="flex flex-wrap gap-2">
+            <a
+              href={buildDetectionsPdfUrl(apiFilters)}
+              download
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[var(--rg-blue)] px-3 text-xs font-medium text-white hover:bg-blue-700"
+            >
+              <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+              PDF Rapor
+            </a>
+            <a
+              href={buildDetectionsExportUrl(apiFilters)}
+              download
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--rg-border)] bg-white px-3 text-xs font-medium text-[var(--rg-text-primary)] hover:bg-slate-50"
+            >
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              CSV Dışa Aktar
+            </a>
+          </div>
         </CardHeader>
         <FilterBar
           value={filters}

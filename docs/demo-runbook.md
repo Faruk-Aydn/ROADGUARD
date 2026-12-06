@@ -24,7 +24,7 @@ Toplam süre ~10 dakika. Tüm sayılar canlı sistemden gelir; hiçbir metrik el
 | 5b | Hasar Detayı → İş Emri | Ekip + tarih + tahmini maliyet → kaydet (otomatik "Bakım Planlandı"); "Aynı Noktadaki Tespit Geçmişi" kartı | "Aynı çukur 15 m içinde kaç kez görüldüyse burada; öncelikteki tekrar puanı buradan gelir." |
 | 5c | Hasar Tespitleri → Bakım Planı | Açık / geciken iş emirleri, toplam tahmini ve gerçekleşen maliyet | "Belediye ekibi işi buradan takip eder; geciken işler kırmızı." |
 | 6 | Hasar Haritası | Kümelenmiş işaretler, tekrar eden noktalar | "Konum GPX / EXIF / elle girilir; uydurulmaz. Bu sunum verisi DEMO." |
-| 7 | Raporlama | Tür ve durum dağılımı, zaman serisi | |
+| 7 | Raporlama | Tür ve durum dağılımı, zaman serisi; **PDF Rapor** indir ve aç | "Filtrelere göre tek tıkla belediyeye gönderilebilir rapor: özet, kanıt görselleri, liste." |
 | 8 | Model ve Sistem | Ağırlık SHA256 doğrulaması, fusion üyeleri, worker durumu | "Model: baseline çatlaklar + kendi eğittiğimiz çukur uzmanı." |
 
 ## Model sonuçları (soru gelirse)
