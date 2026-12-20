@@ -132,6 +132,13 @@ Telefon (araç, mobil veri) ── Tailscale ──► Laptop (yurt, şarjda, uy
 ```
 http://LAPTOP-100.x:8000/api/v1/gps/ingest?token=GPS_INGEST_TOKEN&lat=%LAT&lon=%LON&timestamp=%TIMESTAMP&acc=%ACC&spd=%SPD
 ```
+- **Performans** ekranında (Türkçe arayüz):
+  - **Günlüğe kaydetme aralığı** `1`. Varsayılanı 60 saniyedir.
+  - **Mesafe filtresi** `0`.
+  - **Doğruluk Filtresi** `0`. Varsayılan 40 m'dir ve kapatılmazsa sinyal zayıfladığında konum gelmez olur; ±50 metreden kötü konumları sistem zaten kendisi eler.
+  - **GPS/GNSS** ve **İnternet ağ** konumları açık.
+- **Samsung:** GPSLogger, IP Webcam ve Tailscale için **Pil → Kısıtlamasız** seçin ve üçünü **Hiç uyku moduna geçmeyen uygulamalar** listesine ekleyin.
+- **IP Webcam → Optional permissions → Allow streaming in background** açık olsun. Kapalıysa tarayıcıya geçince kamera durur.
 
 ### Her sürüşte
 
