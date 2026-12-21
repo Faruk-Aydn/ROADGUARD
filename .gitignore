@@ -46,3 +46,7 @@ Thumbs.db
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# Live preview frames and recorded drive videos (large, local only)
+storage/live/
+storage/recordings/

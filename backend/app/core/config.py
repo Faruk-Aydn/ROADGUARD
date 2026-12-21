@@ -52,6 +52,9 @@ class Settings(BaseSettings):
     # Phone stream latency to the worker (remote/Tailscale ~800-1500 ms; hotspot ~0).
     # Camera detections are located at detected_at minus this, matching phone GPS time.
     live_stream_delay_ms: int = Field(default=0, ge=0, le=10_000)
+    # Save the annotated live camera view as MP4 (storage/recordings) for later playback.
+    live_record_video: bool = True
+    live_record_fps: int = Field(default=15, ge=1, le=30)
     worker_poll_interval_seconds: float = 1.0
     worker_heartbeat_every_n_frames: int = 5
     worker_stale_check_interval_seconds: float = 30.0

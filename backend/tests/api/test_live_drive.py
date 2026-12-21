@@ -202,3 +202,41 @@ def test_camera_detections_get_live_gps_location(
         assert rows[1].latitude == pytest.approx(41.001)
         assert rows[1].longitude == pytest.approx(29.002)
         assert rows[2].latitude is None and rows[2].longitude is None
+
+
+def test_live_recording_list_and_download(
+    pg_test_url: str,  # noqa: F811
+    tmp_storage: Path,
+    seeded_users: dict[str, User],  # noqa: F811
+) -> None:
+    from app.services.live_recording import part_name, recordings_dir
+
+    settings = _make_api_settings(pg_test_url, tmp_storage)
+    with TestClient(create_app(settings)) as client:
+        csrf = _login_client(client, "op1@a55api.org", "OpOnePass123!")
+        created = client.post(
+            "/api/v1/analyses/live",
+            json={"stream_url": "rtsp://100.112.184.57:8080/h264_ulaw.sdp"},
+            headers={"X-CSRF-Token": csrf},
+        )
+        assert created.status_code == 202, created.text
+        sid = created.json()["id"]
+        assert client.get(f"/api/v1/analyses/{sid}/recordings").json()["parts"] == []
+
+        folder = recordings_dir(settings.resolved_storage_root)
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / part_name(sid, 1)).write_bytes(b"mp4-bytes")
+        (folder / f"session_{sid}_part002.partial.mp4").write_bytes(b"incomplete")
+
+        listing = client.get(f"/api/v1/analyses/{sid}/recordings").json()
+        assert [p["name"] for p in listing["parts"]] == [part_name(sid, 1)]
+        video = client.get(listing["parts"][0]["url"])
+        assert video.status_code == 200
+        assert video.headers["content-type"] == "video/mp4"
+        assert video.content == b"mp4-bytes"
+        missing = client.get(f"/api/v1/analyses/{sid}/recordings/session_{sid}_part002.partial.mp4")
+        assert missing.status_code == 404
+
+    client.cookies.clear()
+    with TestClient(create_app(settings)) as anon:
+        assert anon.get(f"/api/v1/analyses/{sid}/recordings").status_code == 401

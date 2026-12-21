@@ -72,6 +72,17 @@ class LiveStatusResponse(BaseModel):
     updated_at_utc: str | None = None
 
 
+class RecordingPartResponse(BaseModel):
+    name: str
+    size_bytes: int
+    url: str
+
+
+class RecordingListResponse(BaseModel):
+    session_id: int
+    parts: list[RecordingPartResponse]
+
+
 class AnalysisListResponse(BaseModel):
     items: list[AnalysisSessionResponse]
     total: int

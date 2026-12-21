@@ -377,6 +377,24 @@ export function getGpsStatus(): Promise<GpsStatusResponse> {
   return requestJson<GpsStatusResponse>("/gps/status");
 }
 
+export interface RecordingPart {
+  name: string;
+  size_bytes: number;
+}
+
+export interface RecordingListResponse {
+  session_id: number;
+  parts: RecordingPart[];
+}
+
+export function getRecordings(sessionId: number): Promise<RecordingListResponse> {
+  return requestJson<RecordingListResponse>(`/analyses/${sessionId}/recordings`);
+}
+
+export function buildRecordingUrl(sessionId: number, name: string): string {
+  return `${resolveApiBaseUrl()}/analyses/${sessionId}/recordings/${encodeURIComponent(name)}`;
+}
+
 export function getModelInfo(): Promise<ModelInfoResponse> {
   return requestJson<ModelInfoResponse>("/system/model");
 }

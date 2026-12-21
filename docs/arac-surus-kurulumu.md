@@ -157,6 +157,12 @@ http://LAPTOP-100.x:8000/api/v1/gps/ingest?token=GPS_INGEST_TOKEN&lat=%LAT&lon=%
 3. **Sürüş sırasında telefona dokunmayın.** Canlı izlemeye gerek yok: tespitler laptopa kaydedilir, haritada sonradan görülür. Canlı görüntüyü telefonda açık tutmak ayrıca veri harcar.
 4. **Dönüşte:** Telefondan ya da laptoptan **Durdur ve Kaydet**'e basın.
 
+### Sürüş videosu
+
+Canlı oturumun işlenmiş görüntüsü (tespit kutularıyla) laptopta `storage/recordings/` klasörüne MP4 olarak kaydedilir. Kayıt 5 dakikalık parçalara bölünür; sürüş ortasında bir kopma olursa yalnızca son parça kaybolur. Videolar analiz sayfasındaki **Sürüş Videosu** bölümünden izlenir ve indirilir.
+- Kayıt mobil veri harcamaz, çünkü laptopta yapılır. Diskte saatte yaklaşık 4-5 GB yer kaplar.
+- Kapatmak için `.env` dosyasına `LIVE_RECORD_VIDEO=false` yazın.
+
 ### Bilmeniz gerekenler
 
 - **Veri kullanımı:** RTSP/H.264 720p ile saatte yaklaşık **0,7-1,5 GB**. MJPEG kullanılırsa saatte 5 GB'ı geçer.

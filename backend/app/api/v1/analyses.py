@@ -7,7 +7,7 @@ from datetime import datetime
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile, status
-from fastapi.responses import StreamingResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -30,8 +30,11 @@ from app.schemas.analysis import (
     EvidenceLinksResponse,
     LiveSessionCreateRequest,
     LiveStatusResponse,
+    RecordingListResponse,
+    RecordingPartResponse,
     StatusHistoryItemResponse,
 )
+from app.services import live_recording
 from app.services.analysis_service import AnalysisService
 from app.services.live_frames import LiveFrameStore
 
@@ -435,6 +438,47 @@ def resume_analysis(
     return serialize_session(
         session, detection_count=_count_detections_by_session(db, [session.id]).get(session.id, 0)
     )
+
+
+@router.get("/{session_id}/recordings", response_model=RecordingListResponse)
+def list_recordings(
+    session_id: int,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+    analysis_service: Annotated[AnalysisService, Depends(get_analysis_service)],
+    settings: Annotated[Settings, Depends(get_settings_dep)],
+) -> RecordingListResponse:
+    """Completed MP4 segments of a live camera session (annotated view, in order)."""
+    session = analysis_service.get_analysis(db, session_id, requesting_user=current_user)
+    parts = live_recording.list_parts(settings.resolved_storage_root, session.id)
+    return RecordingListResponse(
+        session_id=session.id,
+        parts=[
+            RecordingPartResponse(
+                name=p.name,
+                size_bytes=p.size_bytes,
+                url=f"/api/v1/analyses/{session.id}/recordings/{p.name}",
+            )
+            for p in parts
+        ],
+    )
+
+
+@router.get("/{session_id}/recordings/{name}")
+def get_recording(
+    session_id: int,
+    name: str,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[Session, Depends(get_db)],
+    analysis_service: Annotated[AnalysisService, Depends(get_analysis_service)],
+    settings: Annotated[Settings, Depends(get_settings_dep)],
+) -> FileResponse:
+    """Serve one recorded segment (supports range requests, so it can be seeked in a player)."""
+    session = analysis_service.get_analysis(db, session_id, requesting_user=current_user)
+    path = live_recording.resolve_part(settings.resolved_storage_root, session.id, name)
+    if path is None:
+        raise AppError(status_code=404, code="RECORDING_NOT_FOUND", message="Kayıt bulunamadı.")
+    return FileResponse(path, media_type="video/mp4", filename=name)
 
 
 @router.get("/{session_id}/live", response_model=LiveStatusResponse)

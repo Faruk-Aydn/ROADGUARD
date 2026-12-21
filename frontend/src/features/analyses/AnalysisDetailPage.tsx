@@ -23,6 +23,7 @@ import {
 import { DAMAGE_TYPE_LABELS, RAW_CLASS_LABELS } from "../../lib/format";
 import { AnalysisStatusBadge } from "./AnalysisStatusBadge";
 import { LiveVideoPanel } from "./LiveVideoPanel";
+import { RecordingsPanel } from "./RecordingsPanel";
 
 function EvidencePreviewPanel({ detections }: { detections: DetectionListItem[] }) {
   const withEvidence = detections.filter((d) => d.evidence !== null);
@@ -190,6 +191,10 @@ export function AnalysisDetailPage() {
       </div>
 
       {showLive && <LiveVideoPanel session={session} />}
+
+      {session.source_type === "CAMERA" && (
+        <RecordingsPanel sessionId={session.id} live={showLive} />
+      )}
 
       <Card>
         <CardHeader>

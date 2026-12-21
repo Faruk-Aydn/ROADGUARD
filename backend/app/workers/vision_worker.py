@@ -39,6 +39,7 @@ from app.models.system_error import SystemErrorLog
 from app.services.detection_persistence import DetectionPersistenceService
 from app.services.job_queue import JobQueueService
 from app.services.live_frames import LiveFrameStore
+from app.services.live_recording import LiveRecorder
 from app.services.priority_service import PriorityService
 from app.services.storage_service import StorageService
 from app.services.vision_adapter import VisionAdapter, VisionExecutionResult
@@ -182,6 +183,7 @@ class VisionWorker:
         live_max_width: int = 960,
         discard_inputs: bool = False,
         checkpoint_interval_seconds: float = 15.0,
+        recorder_factory: Callable[[int], LiveRecorder] | None = None,
     ) -> None:
         if poll_interval_seconds <= 0:
             raise ValueError("poll_interval_seconds must be positive.")
@@ -204,6 +206,7 @@ class VisionWorker:
         self._live_max_width = live_max_width
         self._discard_inputs = discard_inputs
         self._checkpoint_interval = checkpoint_interval_seconds
+        self._recorder_factory = recorder_factory
         self._last_busy_heartbeat_ts = 0.0
 
         self._shutdown_event = threading.Event()
@@ -354,6 +357,11 @@ class VisionWorker:
             min_interval=self._live_min_interval,
             max_width=self._live_max_width,
         )
+        recorder = (
+            self._recorder_factory(job.id)
+            if graceful_stop and self._recorder_factory is not None
+            else None
+        )
 
         def _should_stop() -> bool:
             nonlocal stopped_by_shutdown
@@ -463,6 +471,8 @@ class VisionWorker:
             nonlocal observed_frames
             observed_frames = frame_result.packet.frame_index + 1
             live.publish(frame_result)
+            if recorder is not None:
+                recorder.write(frame_result.annotated_image)
             if graceful_stop:
                 pending_records.extend(frame_result.new_records)
                 if time.monotonic() - last_checkpoint_ts >= self._checkpoint_interval:
@@ -617,6 +627,8 @@ class VisionWorker:
                     type(db_exc).__name__,
                 )
         finally:
+            if recorder is not None:
+                recorder.close()
             live.clear()
 
         return True
@@ -698,6 +710,15 @@ def _build_worker_from_settings(
         result_handler=_persist_results,
         live_store=LiveFrameStore(settings.resolved_storage_root),
         discard_inputs=settings.delete_uploads_after_processing,
+        recorder_factory=(
+            (
+                lambda session_id: LiveRecorder(
+                    settings.resolved_storage_root, session_id, fps=settings.live_record_fps
+                )
+            )
+            if settings.live_record_video
+            else None
+        ),
     )
     return worker, engine.dispose
 
