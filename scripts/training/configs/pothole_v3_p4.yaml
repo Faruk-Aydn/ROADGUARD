@@ -1,0 +1,42 @@
+# RoadGuard P4 — single-class pothole model fine-tuned on pothole_v3 (field-robustness round).
+# Dataset is built by scripts/training/build_pothole_v3.py:
+#   train = P1 RDD2022 pothole train + Bucko Slovak dashcam frames (video-level split, manholes
+#           dropped) + StreetSurfaceVis paving/sett negatives + session-55 paving/hood negatives;
+#   val   = full RDD2022 val, pothole labels only (directly comparable with P1's 0.364 AP50).
+# Bucko val/test videos are held out in data_bucko.yaml and never used for training.
+# Starts from P1 so the crack/pothole fusion keeps its latency (YOLOv8s, 640).
+
+model_checkpoint: "models/weights/pothole-specialist-p1.pt"
+expected_checkpoint_sha256: "ecb63d30fb3497fe05ae4947105b145672773db422dfac3c2ffc1c5ec12fdaba"
+
+dataset_yaml: "C:/RoadGuardData/prepared/pothole_v3/data.yaml"
+train_split: "train"
+val_split: "val"
+
+imgsz: 640
+batch: 2
+workers: 2
+cache: false
+device: "0"
+amp: true
+
+# Lower than P1 (0.0005): this is a second fine-tune from an already specialised checkpoint.
+optimizer: "AdamW"
+lr0: 0.0003
+lrf: 0.05
+cos_lr: true
+weight_decay: 0.0005
+
+warmup_epochs: 2.0
+epochs: 25
+patience: 7
+
+mosaic: 1.0
+mixup: 0.0
+close_mosaic: 5
+
+freeze: 0
+seed: 42
+deterministic: true
+
+project_dir: "C:/RoadGuardData/runs/finetune"
