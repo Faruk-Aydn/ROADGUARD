@@ -48,6 +48,20 @@ class _FakeCapture:
         return None
 
 
+class _FakeRecorder:
+    """Captures what the worker records (annotated or raw stream)."""
+
+    def __init__(self) -> None:
+        self.frames: list[np.ndarray] = []
+        self.closed = False
+
+    def write(self, image: np.ndarray) -> None:
+        self.frames.append(image.copy())
+
+    def close(self) -> None:
+        self.closed = True
+
+
 @pytest.fixture
 def db_factory(pg_engine: Engine) -> Generator[sessionmaker[Session], None, None]:  # noqa: F811
     from app.db.session import create_session_factory
@@ -165,6 +179,14 @@ def test_camera_stop_completes_and_persists_while_publishing_frames(
 
     resumer = threading.Thread(target=_resume_soon)
     resumer.start()
+    recorders: dict[str, _FakeRecorder] = {}
+
+    def _make_recorder(kind: str):  # noqa: ANN202
+        def factory(_session_id: int) -> _FakeRecorder:
+            recorders[kind] = _FakeRecorder()
+            return recorders[kind]
+
+        return factory
 
     worker = VisionWorker(
         db_factory,
@@ -176,6 +198,8 @@ def test_camera_stop_completes_and_persists_while_publishing_frames(
         live_max_fps=1000.0,
         checkpoint_interval_seconds=0.0,
         result_handler=lambda db, s, r: _persist(db, s, r, storage),
+        recorder_factory=_make_recorder("annotated"),  # type: ignore[arg-type]
+        raw_recorder_factory=_make_recorder("raw"),  # type: ignore[arg-type]
     )
     try:
         worker.startup()
@@ -183,6 +207,14 @@ def test_camera_stop_completes_and_persists_while_publishing_frames(
     finally:
         worker.close()
         resumer.join()
+
+    # Both streams got every processed frame and were closed; raw frames carry no overlay
+    # (the fake camera yields uniform frames, the annotated copy has the HUD drawn on it).
+    annotated, raw = recorders["annotated"], recorders["raw"]
+    assert annotated.closed and raw.closed
+    assert len(raw.frames) == len(annotated.frames) >= 12
+    assert all(int(f.min()) == int(f.max()) for f in raw.frames)
+    assert any(int(f.min()) != int(f.max()) for f in annotated.frames)
 
     # Camera events are checkpointed while running, not only when stopped.
     assert int(published["persisted_before_stop"]) >= 1

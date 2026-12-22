@@ -141,3 +141,26 @@ def test_non_ascii_storage_stages_in_ascii_temp_and_moves_on_finish(tmp_path: Pa
     assert str(staged[0]).isascii()
     assert not staged[0].exists()
     assert [p.name for p in list_parts(storage, 4)] == [part_name(4, 1)]
+
+
+def test_raw_kind_writes_separate_parts_that_are_not_listed(tmp_path: Path) -> None:
+    clock = _Clock()
+    rec, _ = _recorder(tmp_path, clock, fps=10, kind="raw")
+    for _ in range(5):
+        rec.write(FRAME)
+        clock.t += 0.1
+    rec.close()
+    folder = recordings_dir(tmp_path)
+    assert (folder / "session_7_raw_part001.mp4").is_file()
+    assert part_name(7, 1, "raw") == "session_7_raw_part001.mp4"
+    assert list_parts(tmp_path, 7) == []  # playback lists annotated parts only
+    assert resolve_part(tmp_path, 7, "session_7_raw_part001.mp4") is None
+
+
+def test_invalid_kind_is_rejected(tmp_path: Path) -> None:
+    for bad in ("../x", "Raw", "a" * 17):
+        try:
+            LiveRecorder(tmp_path, 7, kind=bad)
+        except ValueError:
+            continue
+        raise AssertionError(f"kind {bad!r} was accepted")

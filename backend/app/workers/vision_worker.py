@@ -184,6 +184,7 @@ class VisionWorker:
         discard_inputs: bool = False,
         checkpoint_interval_seconds: float = 15.0,
         recorder_factory: Callable[[int], LiveRecorder] | None = None,
+        raw_recorder_factory: Callable[[int], LiveRecorder] | None = None,
     ) -> None:
         if poll_interval_seconds <= 0:
             raise ValueError("poll_interval_seconds must be positive.")
@@ -207,6 +208,7 @@ class VisionWorker:
         self._discard_inputs = discard_inputs
         self._checkpoint_interval = checkpoint_interval_seconds
         self._recorder_factory = recorder_factory
+        self._raw_recorder_factory = raw_recorder_factory
         self._last_busy_heartbeat_ts = 0.0
 
         self._shutdown_event = threading.Event()
@@ -362,6 +364,11 @@ class VisionWorker:
             if graceful_stop and self._recorder_factory is not None
             else None
         )
+        raw_recorder = (
+            self._raw_recorder_factory(job.id)
+            if graceful_stop and self._raw_recorder_factory is not None
+            else None
+        )
 
         def _should_stop() -> bool:
             nonlocal stopped_by_shutdown
@@ -473,6 +480,8 @@ class VisionWorker:
             live.publish(frame_result)
             if recorder is not None:
                 recorder.write(frame_result.annotated_image)
+            if raw_recorder is not None:
+                raw_recorder.write(frame_result.packet.image)
             if graceful_stop:
                 pending_records.extend(frame_result.new_records)
                 if time.monotonic() - last_checkpoint_ts >= self._checkpoint_interval:
@@ -629,6 +638,8 @@ class VisionWorker:
         finally:
             if recorder is not None:
                 recorder.close()
+            if raw_recorder is not None:
+                raw_recorder.close()
             live.clear()
 
         return True
@@ -717,6 +728,18 @@ def _build_worker_from_settings(
                 )
             )
             if settings.live_record_video
+            else None
+        ),
+        raw_recorder_factory=(
+            (
+                lambda session_id: LiveRecorder(
+                    settings.resolved_storage_root,
+                    session_id,
+                    fps=settings.live_record_fps,
+                    kind="raw",
+                )
+            )
+            if settings.live_record_video and settings.live_record_raw
             else None
         ),
     )

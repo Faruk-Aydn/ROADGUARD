@@ -7,6 +7,11 @@ thinned and a slow one is held, so one minute of driving plays back as one minut
 The video is split into segments (default 5 minutes). An MP4 is only playable once it is
 closed, so if the worker dies mid-drive only the open segment is lost, not the whole drive.
 A segment is written as `.partial` and renamed when complete; only complete parts are listed.
+
+A second recorder with kind="raw" can store the unannotated camera frames next to the
+annotated video (`session_<id>_raw_partNNN.mp4`). Raw parts are evaluation/training material
+for the detectors (boxes and the FPS overlay baked into the annotated video bias both); they are
+not listed for playback.
 """
 
 from __future__ import annotations
@@ -31,6 +36,7 @@ _FOURCCS = ("avc1", "mp4v")
 # filling the gap with a frozen frame.
 MAX_HOLD_S = 2.0
 _PART_RE = re.compile(r"^session_(\d+)_part(\d{3})\.mp4$")
+_KIND_RE = re.compile(r"^[a-z]{0,16}$")
 
 
 def _staging_dir(final_dir: Path) -> Path:
@@ -46,8 +52,12 @@ def recordings_dir(storage_root: Path | str) -> Path:
     return (Path(storage_root) / "recordings").resolve()
 
 
-def part_name(session_id: int, part: int) -> str:
-    return f"session_{int(session_id)}_part{int(part):03d}.mp4"
+def part_name(session_id: int, part: int, kind: str = "") -> str:
+    """File name of a segment; `kind` (e.g. "raw") marks a non-annotated stream."""
+    if not _KIND_RE.fullmatch(kind):
+        raise ValueError(f"Invalid recording kind: {kind!r}")
+    infix = f"{kind}_" if kind else ""
+    return f"session_{int(session_id)}_{infix}part{int(part):03d}.mp4"
 
 
 @dataclass(frozen=True, slots=True)
@@ -93,7 +103,7 @@ def _open_writer(path: Path, fps: int, size: tuple[int, int]) -> cv2.VideoWriter
 
 
 class LiveRecorder:
-    """Writes annotated frames of one live session into time-paced MP4 segments."""
+    """Writes frames of one live session (annotated, or raw with kind="raw") into MP4 segments."""
 
     def __init__(
         self,
@@ -105,7 +115,10 @@ class LiveRecorder:
         segment_seconds: float = 300.0,
         clock: Callable[[], float] = time.monotonic,
         writer_factory: Callable[..., object] = _open_writer,
+        kind: str = "",
     ) -> None:
+        part_name(session_id, 1, kind)  # validates kind
+        self._kind = kind
         self._folder = recordings_dir(storage_root)
         self._session_id = int(session_id)
         self._fps = int(fps)
@@ -142,7 +155,7 @@ class LiveRecorder:
         staging.mkdir(parents=True, exist_ok=True)
         self._part += 1
         self._part_frames = 0
-        name = part_name(self._session_id, self._part)
+        name = part_name(self._session_id, self._part, self._kind)
         self._partial = staging / name.replace(".mp4", ".partial.mp4")
         assert self._size is not None
         self._writer = self._writer_factory(self._partial, self._fps, self._size)
@@ -163,12 +176,12 @@ class LiveRecorder:
         if self._part_frames == 0:
             partial.unlink(missing_ok=True)
             return
-        final = self._folder / part_name(self._session_id, self._part)
+        final = self._folder / part_name(self._session_id, self._part, self._kind)
         shutil.move(str(partial), str(final))
         logger.info("Saved live recording %s (%d frames)", final.name, self._part_frames)
 
     def write(self, image: np.ndarray) -> None:
-        """Add the newest annotated frame; never raises (recording must not stop detection)."""
+        """Add the newest frame; never raises (recording must not stop detection)."""
         if self._failed:
             return
         try:

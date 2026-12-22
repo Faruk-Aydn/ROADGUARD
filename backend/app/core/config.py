@@ -55,6 +55,9 @@ class Settings(BaseSettings):
     # Save the annotated live camera view as MP4 (storage/recordings) for later playback.
     live_record_video: bool = True
     live_record_fps: int = Field(default=15, ge=1, le=30)
+    # Also keep the unannotated camera frames (session_<id>_raw_partNNN.mp4) as field data for
+    # evaluating and retraining the detectors; not shown in the UI. Needs live_record_video.
+    live_record_raw: bool = True
     worker_poll_interval_seconds: float = 1.0
     worker_heartbeat_every_n_frames: int = 5
     worker_stale_check_interval_seconds: float = 30.0

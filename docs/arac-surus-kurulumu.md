@@ -162,6 +162,9 @@ http://LAPTOP-100.x:8000/api/v1/gps/ingest?token=GPS_INGEST_TOKEN&lat=%LAT&lon=%
 Canlı oturumun işlenmiş görüntüsü (tespit kutularıyla) laptopta `storage/recordings/` klasörüne MP4 olarak kaydedilir. Kayıt 5 dakikalık parçalara bölünür; sürüş ortasında bir kopma olursa yalnızca son parça kaybolur. Videolar analiz sayfasındaki **Sürüş Videosu** bölümünden izlenir ve indirilir.
 - Kayıt mobil veri harcamaz, çünkü laptopta yapılır. Diskte saatte yaklaşık 4-5 GB yer kaplar.
 - Kapatmak için `.env` dosyasına `LIVE_RECORD_VIDEO=false` yazın.
+- Ayrıca kutusuz **ham** kamera görüntüsü de kaydedilir: `session_<id>_raw_partNNN.mp4`.
+  - Bu dosyalar arayüzde görünmez. Modelleri sahada ölçmek ve yeniden eğitmek için kullanılır, çünkü işlenmiş videodaki kutular ve FPS yazısı değerlendirmeyi bozar.
+  - Disk kullanımını yaklaşık iki katına çıkarır. Kapatmak için `LIVE_RECORD_RAW=false` yazın.
 
 ### Bilmeniz gerekenler
 
