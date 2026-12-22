@@ -15,6 +15,9 @@ gives ~1.4x FPS with two members on a laptop RTX 3050 (live in-vehicle use).
 Optional per-member tracking options (all off by default, fusion_v1 does not use them):
 `roi` (infer a horizontal road band only, boxes mapped back to the full frame), `tracker`
 (member-specific ByteTrack yaml) and `class_min_confidence` (stricter per-class bars).
+
+Optional fusion-level `surface_gate` (tracking only): a road-surface classifier drops the
+configured crack classes while the vehicle is on paving stones (see roadguard_vision.surface).
 """
 
 from __future__ import annotations
@@ -31,6 +34,7 @@ from pydantic import BaseModel, Field, model_validator
 from roadguard_vision.config import PipelineConfig, RoiConfig, load_model_classes_config
 from roadguard_vision.detectors.base import BaseDetector
 from roadguard_vision.detectors.yolo_detector import YoloRoadDamageDetector
+from roadguard_vision.surface import SurfaceGate, SurfaceGateConfig, YoloSurfaceClassifier
 from roadguard_vision.types import Detection, TrackedDetection
 
 TRACK_ID_STRIDE = 1_000_000
@@ -72,6 +76,7 @@ class FusionMemberConfig(BaseModel):
 
 class FusionConfig(BaseModel):
     members: list[FusionMemberConfig] = Field(min_length=1)
+    surface_gate: SurfaceGateConfig | None = None
 
     @model_validator(mode="after")
     def validate_disjoint(self) -> FusionConfig:
@@ -85,6 +90,13 @@ class FusionConfig(BaseModel):
                 if overlap:
                     raise ValueError(f"Classes assigned to more than one member: {sorted(overlap)}")
                 seen |= set(member.use_classes)
+        if self.surface_gate is not None:
+            tracked = {c for m in self.members if not m.single_frame_only for c in m.use_classes}
+            unknown = set(self.surface_gate.suppress_classes) - tracked
+            if unknown:
+                raise ValueError(
+                    f"surface_gate.suppress_classes not tracked by any member: {sorted(unknown)}"
+                )
         return self
 
 
@@ -132,10 +144,13 @@ def merge_same_class(dets: list[Detection], iou_threshold: float = MERGE_IOU) ->
 class FusionDetector(BaseDetector):
     """Runs member detectors and keeps each member's assigned classes only."""
 
-    def __init__(self, members: list[FusionMember]) -> None:
+    def __init__(
+        self, members: list[FusionMember], *, surface_gate: SurfaceGate | None = None
+    ) -> None:
         if not members:
             raise ValueError("FusionDetector requires at least one member.")
         self._members = members
+        self._surface_gate = surface_gate
         self._session_threshold = 0.35
         # One collision-free class index space across members, in config order.
         ordered = list(dict.fromkeys(name for m in members for name in sorted(m.use_classes)))
@@ -183,11 +198,24 @@ class FusionDetector(BaseDetector):
             )
             for m in config.members
         ]
-        return cls(members)
+        gate = None
+        if config.surface_gate is not None:
+            gate_cfg = config.surface_gate
+            classifier = YoloSurfaceClassifier(
+                _resolve(gate_cfg.weights),
+                input_size=gate_cfg.input_size,
+                weights_sha256=gate_cfg.weights_sha256,
+            )
+            gate = SurfaceGate(gate_cfg, classifier)
+        return cls(members, surface_gate=gate)
 
     @property
     def members(self) -> list[FusionMember]:
         return list(self._members)
+
+    @property
+    def surface_gate(self) -> SurfaceGate | None:
+        return self._surface_gate
 
     def set_confidence_threshold(self, confidence_threshold: float) -> None:
         """Session threshold; a member's own min_confidence takes precedence when set."""
@@ -215,7 +243,10 @@ class FusionDetector(BaseDetector):
 
     @property
     def is_loaded(self) -> bool:
-        return all(m.detector.is_loaded for m in self._members)
+        gate_loaded = self._surface_gate is None or bool(
+            getattr(self._surface_gate.classifier, "is_loaded", True)
+        )
+        return gate_loaded and all(m.detector.is_loaded for m in self._members)
 
     @property
     def device(self) -> str:
@@ -237,6 +268,16 @@ class FusionDetector(BaseDetector):
                 raise ValueError(
                     f"Fusion member '{member.name}' does not provide classes: {sorted(missing)}"
                 )
+        if self._surface_gate is not None:
+            classifier = self._surface_gate.classifier
+            loader = getattr(classifier, "load", None)
+            if callable(loader):
+                loader(device=self.device)
+            names = getattr(classifier, "class_names", None)
+            if names is not None:
+                missing = set(self._surface_gate.config.gated_surfaces) - set(names)
+                if missing:
+                    raise ValueError(f"Surface classifier has no classes: {sorted(missing)}")
 
     def _run_members(
         self, members: list[FusionMember], call: Callable[[FusionMember], list[Any]]
@@ -270,11 +311,16 @@ class FusionDetector(BaseDetector):
                             detection=self._canonical(tracked.detection),
                         )
                     )
+        if self._surface_gate is not None:
+            self._surface_gate.observe(image)
+            out = self._surface_gate.filter(out, lambda t: t.detection.raw_class_name)
         return out
 
     def reset_tracker(self) -> None:
         for member in self._members:
             member.detector.reset_tracker()
+        if self._surface_gate is not None:
+            self._surface_gate.reset()
 
     def close(self) -> None:
         if self._pool is not None:

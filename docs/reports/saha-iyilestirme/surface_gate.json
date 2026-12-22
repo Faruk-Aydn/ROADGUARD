@@ -1,0 +1,102 @@
+{
+  "created": "2026-12-23",
+  "purpose": "Suppress crack classes while the vehicle is on paving stones (session 55: 7/8 live events, 11/11 replay crack events were alligator on interlocking paving).",
+  "method": "YOLO11n-cls road-surface classifier on the road band (y 0.40-0.88, x 0.25-0.75, 288 px) every 5th tracked frame; mean of last 3 > 0.6 paving -> drop longitudinal/transverse/alligator crack. Potholes are never gated. Single images are never gated.",
+  "classifier_runs": {
+    "surface_v1 (band 0.55-0.80, 224 px, no bonnet aug)": "SSV val 0.920; field paving 64/149 (all blocks) -> rejected: band mostly bonnet when the holder tilts",
+    "surface_v2 (band 0.40-0.88, 288 px, synthetic bonnet x1)": {
+      "weights": "C:/RoadGuardData/runs/surface/surface_v2_y11n_288/weights/best.pt",
+      "sha256": "bba69c0c868e616064285f7374f9abe9a7496c2e08e28c3a44a70c7ec516921b",
+      "eval_on_surface_v3_split": {
+        "val": {
+          "accuracy": 0.9665,
+          "n": 776,
+          "confusion": {
+            "asphalt->asphalt": 536,
+            "asphalt->paving": 7,
+            "asphalt->unpaved": 3,
+            "paving->asphalt": 8,
+            "paving->paving": 136,
+            "paving->unpaved": 1,
+            "unpaved->asphalt": 6,
+            "unpaved->paving": 1,
+            "unpaved->unpaved": 78
+          }
+        },
+        "field_test": {
+          "accuracy": 0.8214,
+          "n": 140,
+          "confusion": {
+            "asphalt->asphalt": 71,
+            "paving->asphalt": 25,
+            "paving->paving": 44
+          }
+        },
+        "rdd_val_1000": {
+          "asphalt": 947,
+          "paving>=0.6": 29,
+          "paving": 40,
+          "unpaved": 13
+        }
+      }
+    },
+    "surface_v3 (v2 + session-55 train-block paving x4 + Bucko asphalt 700)": {
+      "eval_on_surface_v3_split": {
+        "val": {
+          "accuracy": 0.9652,
+          "n": 776,
+          "confusion": {
+            "asphalt->asphalt": 533,
+            "asphalt->paving": 11,
+            "asphalt->unpaved": 2,
+            "paving->asphalt": 7,
+            "paving->paving": 137,
+            "paving->unpaved": 1,
+            "unpaved->asphalt": 5,
+            "unpaved->paving": 1,
+            "unpaved->unpaved": 79
+          }
+        },
+        "field_test": {
+          "accuracy": 0.8071,
+          "n": 140,
+          "confusion": {
+            "asphalt->asphalt": 49,
+            "asphalt->paving": 22,
+            "paving->asphalt": 5,
+            "paving->paving": 64
+          }
+        },
+        "rdd_val_1000": {
+          "asphalt": 926,
+          "paving>=0.6": 40,
+          "paving": 56,
+          "unpaved": 18
+        }
+      },
+      "verdict": "rejected: learned the bonnet as a paving cue (22/71 field asphalt frames -> paving)"
+    }
+  },
+  "field_test_note": "field_test = session 55 eval blocks only (asphalt 0-36 s: 71 frames, paving 82-116 s: 69 frames, 2 fps). surface_v2 saw no field frames in training.",
+  "gate_timeline_surface_v2": {
+    "s55_active_fraction": {
+      "asphalt_0_36": 0.0,
+      "paving_42_116": 0.639,
+      "pothole_window_9_13": 0.0
+    },
+    "bucko_val_clear_vid2_active_fraction": 0.0,
+    "bucko_test_sunset_active_fraction": 0.0
+  },
+  "replay_session55 (fusion_v1 vs fusion_v1 + gate, min_track_frames 3)": {
+    "fusion_v1": {
+      "crack_events_on_paving_41.8_116.2s": 11,
+      "crack_events_on_asphalt_0_36s": 0
+    },
+    "fusion_v1_plus_gate": {
+      "crack_events_on_paving_41.8_116.2s": 0,
+      "crack_events_on_asphalt_0_36s": 0
+    },
+    "fps_note": "gate replay ran while P4 trained on the same GPU; speed is measured separately"
+  },
+  "rdd_val_proxy": "share of 1000 RDD2022 val images (asphalt/concrete) classified paving >= 0.6 per frame: v2 2.9%, v3 4.0% (single frames, before the 3-sample smoothing)"
+}
