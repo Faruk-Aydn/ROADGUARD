@@ -68,6 +68,33 @@ class ModelClassesConfig(BaseModel):
         return self
 
 
+class RoiConfig(BaseModel):
+    """Horizontal road band used for tracking inference (vehicle-mounted camera).
+
+    `top`/`bottom` are fractions of the frame height. The band is cropped at full frame width
+    (sky above and the bonnet below are dropped), inferred with a rectangular letterbox at
+    `imgsz` (defaults to the detector's imgsz) and the boxes are shifted back to full-frame
+    coordinates. Cropping a 1280x720 frame to a ~0.3-high band and inferring at imgsz=1280
+    keeps objects at their native size (scale 1.0 instead of 0.5) at a similar pixel cost.
+    """
+
+    top: float = Field(ge=0.0, lt=1.0)
+    bottom: float = Field(gt=0.0, le=1.0)
+    imgsz: int | None = Field(default=None, ge=160)
+
+    @model_validator(mode="after")
+    def validate_band(self) -> "RoiConfig":
+        if self.bottom - self.top < 0.05:
+            raise ValueError("ROI bottom must be at least 0.05 below top.")
+        return self
+
+    def rows(self, frame_height: int) -> tuple[int, int]:
+        """Pixel rows [y0, y1) of the band in a frame of `frame_height` pixels."""
+        y0 = min(max(int(round(self.top * frame_height)), 0), frame_height - 1)
+        y1 = min(max(int(round(self.bottom * frame_height)), y0 + 1), frame_height)
+        return y0, y1
+
+
 class PipelineConfig(BaseModel):
     """Runtime parameters for the vision detection and tracking pipeline."""
 
@@ -81,6 +108,9 @@ class PipelineConfig(BaseModel):
     # Test-time augmentation for single-frame (image) analysis only; tracking paths
     # (live camera, video) never use it because it costs ~2.4x inference time.
     single_frame_tta: bool = False
+    # Road-band crop for tracking paths (live camera, video). None = full frame (default).
+    # Single images always use the full frame: their framing (e.g. close-ups) is unknown.
+    roi: RoiConfig | None = None
 
 
 def resolve_device(requested: str = "auto", *, cuda_available: bool | None = None) -> str:

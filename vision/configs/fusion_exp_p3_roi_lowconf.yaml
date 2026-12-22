@@ -1,0 +1,27 @@
+# EXPERIMENTAL live configuration - NOT for production (fusion_v1.yaml stays the live default).
+# Purpose: reproducible pothole-recall experiment on in-vehicle phone video (1280x720).
+#   - pothole member = P3 close-up model in tracking (P1 does not respond to the small, distant
+#     potholes of field session 55: raw P1 score <= 0.18 even at conf 0.05, at any resolution),
+#   - road-band ROI y 0.55-0.80 at imgsz 960 (session 55 camera mount; re-check per mount),
+#   - ByteTrack gates at/below the member threshold (vision/configs/bytetrack_lowconf.yaml),
+#   - alligator_crack bar 0.40 after tracking (paving-stone false alarms).
+# Measured on storage/recordings/session_55_part001.mp4 (RTX 3050 Laptop 4 GB, cuda:0,
+# scripts/model_evaluation/replay_video.py, min_track_frames 3):
+#   pothole events 32, of which 2 in the known pothole window 9.5-12.7 s; nearly all other
+#   events sit on the bonnet's star emblem (static vehicle part). Pipeline ~39 FPS.
+# Known blocker before any live use: vehicle-part false positives (needs a vehicle mask or
+# hard-negative fine-tuning) and validation by roadguard-dogrulama.
+members:
+  - name: cracks-baseline
+    weights: models/weights/rdd2022-yolov8s.pt
+    classes_config: vision/configs/model_classes.yaml
+    use_classes: [longitudinal_crack, transverse_crack, alligator_crack]
+    min_confidence: 0.20
+    class_min_confidence: {alligator_crack: 0.40}
+  - name: pothole-p3-track
+    weights: models/weights/pothole-closeup-p3.pt
+    classes_config: vision/configs/model_classes_p3.yaml
+    use_classes: [pothole]
+    min_confidence: 0.15
+    roi: {top: 0.55, bottom: 0.80, imgsz: 960}
+    tracker: vision/configs/bytetrack_lowconf.yaml

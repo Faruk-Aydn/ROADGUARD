@@ -11,20 +11,24 @@ same-class boxes of both are merged by greedy NMS (higher confidence wins).
 Members run concurrently on a frame (one thread per member, each model used by one thread
 at a time). Per-frame work is largely CPU-bound pre/post-processing and tracking, so this
 gives ~1.4x FPS with two members on a laptop RTX 3050 (live in-vehicle use).
+
+Optional per-member tracking options (all off by default, fusion_v1 does not use them):
+`roi` (infer a horizontal road band only, boxes mapped back to the full frame), `tracker`
+(member-specific ByteTrack yaml) and `class_min_confidence` (stricter per-class bars).
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
 import yaml
 from pydantic import BaseModel, Field, model_validator
 
-from roadguard_vision.config import PipelineConfig, load_model_classes_config
+from roadguard_vision.config import PipelineConfig, RoiConfig, load_model_classes_config
 from roadguard_vision.detectors.base import BaseDetector
 from roadguard_vision.detectors.yolo_detector import YoloRoadDamageDetector
 from roadguard_vision.types import Detection, TrackedDetection
@@ -44,6 +48,26 @@ class FusionMemberConfig(BaseModel):
     tta: bool = False
     # Run only in detect() (single images); skipped by track(). May share classes.
     single_frame_only: bool = False
+    # Road-band crop for tracking (live camera / video); None = full frame. See RoiConfig.
+    roi: RoiConfig | None = None
+    # Per-member ByteTrack config (repo-relative path); None = vision/configs/bytetrack.yaml.
+    tracker: str | None = None
+    # Stricter per-class bars on top of the member threshold (single images and tracking). In
+    # tracking they act after ByteTrack: the tracker still sees detections down to the member
+    # threshold, so tracks stay continuous; only the hits that count towards an event change.
+    class_min_confidence: dict[str, float] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def validate_member_options(self) -> FusionMemberConfig:
+        unknown = set(self.class_min_confidence) - set(self.use_classes)
+        if unknown:
+            raise ValueError(f"class_min_confidence for classes not in use: {sorted(unknown)}")
+        for name, value in self.class_min_confidence.items():
+            if not 0.0 < value <= 1.0:
+                raise ValueError(f"class_min_confidence[{name}] must be in (0, 1].")
+        if self.single_frame_only and (self.roi is not None or self.tracker is not None):
+            raise ValueError("roi/tracker apply to tracking; single_frame_only never tracks.")
+        return self
 
 
 class FusionConfig(BaseModel):
@@ -78,6 +102,7 @@ class FusionMember:
     use_classes: frozenset[str]
     min_confidence: float | None = None
     single_frame_only: bool = False
+    class_min_confidence: dict[str, float] = field(default_factory=dict)
 
 
 MERGE_IOU = 0.5
@@ -138,6 +163,8 @@ class FusionDetector(BaseDetector):
                 update["imgsz"] = m.imgsz
             if m.tta:
                 update["single_frame_tta"] = True
+            if m.roi is not None:
+                update["roi"] = m.roi
             return base_pipeline.model_copy(update=update) if update else base_pipeline
 
         members = [
@@ -147,10 +174,12 @@ class FusionDetector(BaseDetector):
                     _resolve(m.weights),
                     load_model_classes_config(_resolve(m.classes_config)),
                     _pipeline_for(m),
+                    tracker_config_path=_resolve(m.tracker) if m.tracker else None,
                 ),
                 use_classes=frozenset(m.use_classes),
                 min_confidence=m.min_confidence,
                 single_frame_only=m.single_frame_only,
+                class_min_confidence=dict(m.class_min_confidence),
             )
             for m in config.members
         ]
@@ -176,9 +205,13 @@ class FusionDetector(BaseDetector):
         )
 
     def _keep(self, member: FusionMember, det: Detection) -> bool:
-        return det.raw_class_name in member.use_classes and det.confidence >= self._threshold_for(
-            member
-        )
+        if det.raw_class_name not in member.use_classes:
+            return False
+        bar = self._threshold_for(member)
+        class_bar = member.class_min_confidence.get(det.raw_class_name)
+        if class_bar is not None:
+            bar = max(bar, class_bar)
+        return det.confidence >= bar
 
     @property
     def is_loaded(self) -> bool:

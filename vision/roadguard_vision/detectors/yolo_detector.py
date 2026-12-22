@@ -105,6 +105,7 @@ class YoloRoadDamageDetector(BaseDetector):
         result: Any,
         *,
         require_track_id: bool,
+        y_offset: int = 0,
     ) -> list[Detection] | list[TrackedDetection]:
         boxes = getattr(result, "boxes", None)
         if boxes is None or len(boxes) == 0:
@@ -130,6 +131,9 @@ class YoloRoadDamageDetector(BaseDetector):
             raw_class_name = self._model_names[class_id]
             damage_type = self._classes_config.mapping[raw_class_name].damage_type
             x1, y1, x2, y2 = coords
+            # ROI inference returns band coordinates; shift them back into the full frame.
+            y1 += y_offset
+            y2 += y_offset
             bbox = BoundingBox(
                 x=int(round(x1)),
                 y=int(round(y1)),
@@ -173,13 +177,28 @@ class YoloRoadDamageDetector(BaseDetector):
             return []
         return self._parse_detections(results[0], require_track_id=False)  # type: ignore[return-value]
 
+    def _roi_input(self, image: Any) -> tuple[Any, int, int]:
+        """Return (inference image, y offset, imgsz) for tracking; full frame when ROI is off.
+
+        Row slicing keeps a C-contiguous view (no copy). ByteTrack then runs in band
+        coordinates, which is a pure translation of the full frame, so IoU matching and the
+        Kalman motion model behave the same; boxes are shifted back in `_parse_detections`.
+        """
+        roi = self._pipeline_config.roi
+        imgsz = self._pipeline_config.imgsz
+        if roi is None or getattr(image, "ndim", 0) < 2:
+            return image, 0, imgsz
+        y0, y1 = roi.rows(int(image.shape[0]))
+        return image[y0:y1], y0, roi.imgsz or imgsz
+
     def track(self, image: Any) -> list[TrackedDetection]:
         model = self._ensure_loaded()
+        source, y_offset, imgsz = self._roi_input(image)
         results = model.track(
-            source=image,
+            source=source,
             conf=self._confidence_threshold,
             iou=self._pipeline_config.iou_threshold,
-            imgsz=self._pipeline_config.imgsz,
+            imgsz=imgsz,
             device=self._device,
             persist=True,
             tracker=str(self._tracker_config_path),
@@ -187,7 +206,9 @@ class YoloRoadDamageDetector(BaseDetector):
         )
         if not results:
             return []
-        return self._parse_detections(results[0], require_track_id=True)  # type: ignore[return-value]
+        return self._parse_detections(  # type: ignore[return-value]
+            results[0], require_track_id=True, y_offset=y_offset
+        )
 
     def reset_tracker(self) -> None:
         if self._model is None:
