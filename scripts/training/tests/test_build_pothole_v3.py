@@ -109,3 +109,15 @@ def test_build_end_to_end(tmp_path: Path) -> None:
             ssv_limit=10,
             seed=0,
         )
+
+
+def test_select_ssv_negatives_rejects_non_numeric_ids() -> None:
+    rows = [
+        {
+            "mapillary_image_id": "../../evil",
+            "surface_type": "paving_stones",
+            "surface_quality": "good",
+        }
+    ]
+    with pytest.raises(ValueError, match="Non-numeric"):
+        b.select_ssv_negatives(rows, limit=10, seed=0)

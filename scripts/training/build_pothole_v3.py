@@ -87,12 +87,20 @@ def pothole_only(label_text: str, keep_class: int = BUCKO_POTHOLE_CLASS) -> list
 def select_ssv_negatives(
     rows: list[dict[str, str]], limit: int, seed: int
 ) -> list[str]:
-    """Mapillary ids of paving/sett images in good condition, a seeded sample of at most `limit`."""
+    """Mapillary ids of paving/sett images in good condition, a seeded sample of at most `limit`.
+
+    The CSV is downloaded data and its ids become file names, so only plain digits are accepted.
+    """
     ids = sorted(
         r["mapillary_image_id"]
         for r in rows
         if (r.get("surface_type"), r.get("surface_quality")) in SSV_NEGATIVE
     )
+    bad = [i for i in ids if not re.fullmatch(r"[0-9]{1,32}", i)]
+    if bad:
+        raise ValueError(
+            f"Non-numeric Mapillary ids in StreetSurfaceVis CSV: {bad[:3]}"
+        )
     random.Random(seed).shuffle(ids)
     return sorted(ids[:limit])
 
