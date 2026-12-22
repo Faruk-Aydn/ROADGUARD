@@ -351,6 +351,47 @@ def test_system_model_reports_verified_weights_and_classes(
     assert str(tmp_path) not in str(body)
 
 
+def test_system_model_reports_surface_gate(
+    pg_test_url: str, tmp_storage: Path, tmp_path: Path, world: dict[str, int]
+) -> None:
+    import hashlib
+
+    gate_weights = tmp_path / "surface.pt"
+    gate_weights.write_bytes(b"gate")
+    fusion = tmp_path / "fusion.yaml"
+    fusion.write_text(
+        "members:\n"
+        "  - name: cracks\n"
+        f"    weights: {(tmp_path / 'c.pt').as_posix()}\n"
+        f"    classes_config: {(tmp_path / 'c.yaml').as_posix()}\n"
+        "    use_classes: [alligator_crack]\n"
+        "surface_gate:\n"
+        f"  weights: {gate_weights.as_posix()}\n"
+        f"  weights_sha256: {hashlib.sha256(b'gate').hexdigest()}\n"
+        "  suppress_classes: [alligator_crack]\n",
+        encoding="utf-8",
+    )
+    settings = Settings(
+        environment="test",
+        database_url=pg_test_url,
+        test_database_url=pg_test_url,
+        storage_root=str(tmp_storage),
+        vision_fusion_config_path=str(fusion),
+    )
+    with TestClient(create_app(settings)) as client:
+        _login(client, "op1", "OpOnePass123!")
+        body = client.get("/api/v1/system/model").json()
+
+    gate = body["surface_gate"]
+    assert gate["weights_file"] == "surface.pt"
+    assert gate["weights_present"] is True and gate["sha256_verified"] is True
+    assert gate["gated_surfaces"] == ["paving"]
+    assert gate["suppress_classes"] == ["alligator_crack"]
+    assert gate["every_n_frames"] == 5 and gate["window"] == 3
+    assert gate["min_probability"] == pytest.approx(0.6)
+    assert str(tmp_path) not in str(body)
+
+
 def test_nearby_lists_same_damage_point_scoped_and_within_radius(
     api: TestClient, world: dict[str, int], pg_engine: Engine
 ) -> None:

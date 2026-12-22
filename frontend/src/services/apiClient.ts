@@ -358,6 +358,16 @@ export interface ModelInfoResponse {
     tta: boolean;
     single_frame_only: boolean;
   }[];
+  surface_gate: {
+    weights_file: string;
+    weights_present: boolean;
+    sha256_verified: boolean;
+    gated_surfaces: string[];
+    suppress_classes: string[];
+    every_n_frames: number;
+    window: number;
+    min_probability: number;
+  } | null;
 }
 
 export interface GpsStatusResponse {

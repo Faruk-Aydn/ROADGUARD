@@ -187,6 +187,19 @@ class FusionMemberInfo(BaseModel):
     single_frame_only: bool = False  # uploads only, never live camera / video
 
 
+class SurfaceGateInfo(BaseModel):
+    """Road-surface gate of the fusion config: crack classes muted on paving (tracking only)."""
+
+    weights_file: str
+    weights_present: bool
+    sha256_verified: bool
+    gated_surfaces: list[str]
+    suppress_classes: list[str]
+    every_n_frames: int
+    window: int
+    min_probability: float
+
+
 class ModelInfoResponse(BaseModel):
     model_id: str | None
     weights_file: str
@@ -205,6 +218,7 @@ class ModelInfoResponse(BaseModel):
     avg_latency_ms: float | None
     recent_errors: list[RecentErrorInfo]
     fusion_members: list[FusionMemberInfo] = []
+    surface_gate: SurfaceGateInfo | None = None
 
 
 _SHA_CACHE: dict[tuple[str, int, int], str] = {}
@@ -228,6 +242,33 @@ def _load_class_config(path: Path) -> dict[str, Any]:
         return data if isinstance(data, dict) else {}
     except (OSError, yaml.YAMLError):
         return {}
+
+
+def _surface_gate_info(settings: Settings, raw: Any) -> SurfaceGateInfo | None:
+    if not isinstance(raw, dict):
+        return None
+    from pydantic import ValidationError
+    from roadguard_vision.surface import SurfaceGateConfig
+
+    try:
+        cfg = SurfaceGateConfig.model_validate(raw)
+    except ValidationError:
+        return None
+    weights = settings._resolve_repo_path(cfg.weights)
+    present = weights.is_file()
+    sha = _file_sha256(weights) if present else None
+    return SurfaceGateInfo(
+        weights_file=weights.name,
+        weights_present=present,
+        sha256_verified=bool(
+            sha and cfg.weights_sha256 and sha.lower() == cfg.weights_sha256.lower()
+        ),
+        gated_surfaces=list(cfg.gated_surfaces),
+        suppress_classes=list(cfg.suppress_classes),
+        every_n_frames=cfg.every_n_frames,
+        window=cfg.window,
+        min_probability=cfg.min_probability,
+    )
 
 
 @router.get("/model", response_model=ModelInfoResponse)
@@ -278,9 +319,11 @@ def get_model_info(
     )
 
     fusion_members: list[FusionMemberInfo] = []
+    surface_gate: SurfaceGateInfo | None = None
     fusion_path = settings.resolved_fusion_config_path
     if fusion_path is not None:
         fusion_cfg = _load_class_config(fusion_path)
+        surface_gate = _surface_gate_info(settings, fusion_cfg.get("surface_gate"))
         for member in fusion_cfg.get("members") or []:
             m_weights = settings._resolve_repo_path(str(member.get("weights", "")))
             m_cfg = _load_class_config(
@@ -303,6 +346,7 @@ def get_model_info(
 
     return ModelInfoResponse(
         fusion_members=fusion_members,
+        surface_gate=surface_gate,
         model_id=class_cfg.get("model_id"),
         weights_file=weights_path.name,
         weights_present=present,

@@ -187,6 +187,52 @@ export function SystemPage() {
         </Card>
       )}
 
+      {m.surface_gate && (
+        <Card>
+          <CardHeader>
+            <div>
+              <CardTitle>Yol Yüzeyi Kapısı</CardTitle>
+              <CardDescription>
+                Araç parke taşı yoldayken çatlak uyarıları susturulur; çukur uyarıları her zaman açıktır
+              </CardDescription>
+            </div>
+          </CardHeader>
+          <dl className="grid gap-3 text-sm sm:grid-cols-2">
+            <div>
+              <dt className="text-xs text-[var(--rg-text-secondary)]">Susturulan sınıflar</dt>
+              <dd>
+                {m.surface_gate.suppress_classes.map((c) => RAW_CLASS_LABELS[c] ?? c).join(", ")}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-[var(--rg-text-secondary)]">Karar</dt>
+              <dd>
+                {m.surface_gate.every_n_frames} karede bir yüzey sınıflandırılır; son{" "}
+                {m.surface_gate.window} sonucun parke olasılığı ortalaması %
+                {Math.round(m.surface_gate.min_probability * 100)} ve üstündeyse kapı devrededir
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-[var(--rg-text-secondary)]">Kapsam</dt>
+              <dd>Canlı kamera ve video; yüklenen tekil görseller etkilenmez</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-[var(--rg-text-secondary)]">Sınıflandırıcı</dt>
+              <dd className="text-xs">
+                {m.surface_gate.weights_file} ·{" "}
+                {!m.surface_gate.weights_present ? (
+                  <span className="text-[#DC2626]">Dosya yok</span>
+                ) : m.surface_gate.sha256_verified ? (
+                  <span className="text-[#16A34A]">Doğrulandı</span>
+                ) : (
+                  <span className="text-[#D97706]">Doğrulanmadı</span>
+                )}
+              </dd>
+            </div>
+          </dl>
+        </Card>
+      )}
+
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader>
