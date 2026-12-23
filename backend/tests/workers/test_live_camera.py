@@ -590,3 +590,54 @@ def test_realtime_replay_flag_via_api_is_video_only(
         )
         assert image.status_code == 422
         assert image.json()["error"]["code"] == "REPLAY_ONLY_FOR_VIDEO"
+
+
+def test_worker_shutdown_during_replay_is_not_reported_as_completed(
+    db_factory: sessionmaker[Session], tmp_path: Path
+) -> None:
+    import io
+
+    from app.models.enums import SourceType
+    from tests.workers.test_vision_worker import _avi_bytes
+
+    storage = StorageService(tmp_path / "storage", min_free_disk_bytes=0)
+    queue = JobQueueService()
+    with db_factory() as db:
+        session = AnalysisService(storage, queue).create_analysis(
+            db,
+            user=_user(db),
+            file_stream=io.BytesIO(_avi_bytes(tmp_path / "walk.avi", frame_count=16)),
+            original_filename="yuruyus.avi",
+            source_type=SourceType.VIDEO,
+            content_type="video/x-msvideo",
+            realtime_replay=True,
+        )
+        session_id = session.id
+        assert session.max_attempts == 1  # a second run could not be merged with the first
+
+    detector = _FakeWorkerDetector()
+    worker = VisionWorker(
+        db_factory,
+        queue,
+        VisionAdapter(storage, detector=detector),
+        worker_id="worker-replay-shutdown",
+        checkpoint_interval_seconds=60.0,  # nothing is saved before the shutdown itself
+        discard_inputs=True,
+        result_handler=lambda db, s, r: _persist(db, s, r, storage),
+    )
+    detector.on_track_hook = lambda n: worker.request_shutdown() if n == 6 else None
+    try:
+        worker.startup()
+        assert worker.process_next_job() is True
+    finally:
+        worker.close()
+
+    with db_factory() as db:
+        done = db.get(AnalysisSession, session_id)
+        assert done is not None
+        assert done.status == SessionStatus.FAILED.value
+        assert "yarıda kaldı" in (done.error_message or "")
+        assert done.input_file_path  # the source video is kept
+        assert storage.resolve_relative_path(done.input_file_path).is_file()
+        saved = db.execute(select(Detection).where(Detection.session_id == session_id)).scalars()
+        assert list(saved)

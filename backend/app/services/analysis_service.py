@@ -159,7 +159,9 @@ class AnalysisService:
             confidence_threshold=confidence_threshold,
             status=SessionStatus.PENDING.value,
             total_frames=1 if storage_kind == SourceType.IMAGE else None,
-            max_attempts=self._default_max_attempts,
+            # A replay saves events while it plays and drops different frames each time, so a
+            # second run cannot be merged with the first: like a camera, it is never re-run.
+            max_attempts=1 if realtime_replay else self._default_max_attempts,
             started_by=user.id,
             realtime_replay=realtime_replay,
         )

@@ -542,6 +542,25 @@ class VisionWorker:
                         result.frames_processed,
                         updated,
                     )
+                elif stopped_by_shutdown and is_replay and not cancel_detected:
+                    # Only part of the video was played: keep what was found, but do not
+                    # report the session as completed. The input file is kept as well.
+                    _checkpoint()
+                    status_after = self._job_queue.mark_failed(
+                        finish_db,
+                        job.id,
+                        self._worker_id,
+                        error_message=(
+                            "Worker kapatıldığı için oynatma yarıda kaldı. O ana kadar kaydedilen "
+                            "tespitler korundu; tamamı için videoyu yeniden yükleyin."
+                        ),
+                        retryable=False,
+                    )
+                    logger.info(
+                        "Replay interrupted by worker shutdown session_id=%s status=%s",
+                        job.id,
+                        status_after,
+                    )
                 elif (
                     stopped_by_shutdown
                     and not graceful_stop

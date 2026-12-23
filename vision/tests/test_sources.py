@@ -192,7 +192,7 @@ class _TimedCapture:
         return True
 
     def retrieve(self) -> tuple[bool, np.ndarray]:
-        return True, np.full((4, 4, 3), self._cur, dtype=np.uint8)
+        return True, np.full((4, 4, 3), self._cur % 256, dtype=np.uint8)
 
     def read(self) -> tuple[bool, np.ndarray | None]:
         return self.retrieve() if self.grab() else (False, None)
@@ -276,3 +276,55 @@ def test_video_source_is_not_paced_by_default(tmp_path: Path) -> None:
             clock.now += 1.0
     assert count == 4
     assert clock.slept == 0.0
+
+
+class _StampedCapture(_TimedCapture):
+    """Capture whose per-frame timestamps are given explicitly (e.g. a crafted file)."""
+
+    def __init__(self, stamps_ms: list[float], fps: float = 10.0) -> None:
+        super().__init__(len(stamps_ms), fps)
+        self._stamps = stamps_ms
+
+    def get(self, prop: int) -> float:
+        if prop == cv2.CAP_PROP_POS_MSEC:
+            return self._stamps[max(self._cur, 0)]
+        return super().get(prop)
+
+
+@pytest.mark.parametrize(
+    "stamps",
+    [
+        [0.0, 100.0, 9e9, 9e9 + 100, 9e9 + 200],  # huge forward jump
+        [0.0, 100.0, 50.0, 60.0, 70.0],  # runs backwards
+        [500.0] * 5,  # never advances
+        [0.0, 100.0, float("inf"), float("nan"), 400.0],
+        [9e9, 9e9 + 100, 9e9 + 200, 9e9 + 300, 9e9 + 400],  # starts far from zero
+    ],
+)
+def test_realtime_video_never_trusts_file_timestamps_for_waiting(
+    tmp_path: Path, stamps: list[float]
+) -> None:
+    clock = _Clock()
+    src = _realtime_source(tmp_path, _StampedCapture(stamps), clock)
+    frames = 0
+    with src:
+        while True:
+            before = clock.slept
+            if src.read() is None:
+                break
+            frames += 1
+            assert clock.slept - before <= 1.0
+    assert frames == 5
+    assert src.dropped_frames == 0
+    assert clock.slept <= 0.5
+
+
+def test_realtime_video_bounds_frames_dropped_in_one_read(tmp_path: Path) -> None:
+    clock = _Clock()
+    stamps = [float(i) for i in range(1, 2001)]  # 1 ms apart although the file claims 10 fps
+    src = _realtime_source(tmp_path, _StampedCapture(stamps), clock)
+    with src:
+        assert src.read() is not None
+        clock.now += 0.9
+        assert src.read() is not None
+    assert src.dropped_frames == 300
