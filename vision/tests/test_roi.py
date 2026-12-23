@@ -5,6 +5,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+import yaml
 
 from roadguard_vision.config import ModelClassesConfig, PipelineConfig, RoiConfig
 from roadguard_vision.detectors.fusion import (
@@ -216,6 +217,26 @@ def test_experimental_live_config_validates_and_points_to_existing_files() -> No
     assert pothole.single_frame_only is False
     assert (REPO / pothole.tracker).is_file()  # type: ignore[operator]
     assert (REPO / pothole.classes_config).is_file()
+
+
+def test_fusion_v2_live_config_validates() -> None:
+    """fusion_v2: P4 tracks on the wide road band, P3 stays upload-only, cracks gated on paving."""
+    config = load_fusion_config(REPO / "vision/configs/fusion_v2.yaml")
+    cracks, pothole, closeup = config.members
+    assert pothole.use_classes == ["pothole"] and not pothole.single_frame_only
+    assert pothole.roi == RoiConfig(top=0.45, bottom=0.90, imgsz=960)
+    assert pothole.min_confidence == 0.20 and pothole.tta
+    assert (REPO / pothole.tracker).is_file()  # type: ignore[operator]
+    p4_classes = ModelClassesConfig.model_validate(
+        yaml.safe_load((REPO / pothole.classes_config).read_text(encoding="utf-8"))
+    )
+    assert p4_classes.weights_sha256 is not None
+    assert closeup.single_frame_only and closeup.roi is None
+    assert cracks.roi is None and cracks.tracker is None
+    gate = config.surface_gate
+    assert gate is not None and gate.weights_sha256 is not None
+    assert set(gate.suppress_classes) == set(cracks.use_classes)
+    assert "pothole" not in gate.suppress_classes
 
 
 class _Fixed:

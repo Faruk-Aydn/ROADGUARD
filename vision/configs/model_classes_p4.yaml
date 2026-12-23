@@ -1,0 +1,14 @@
+# P4 single-class pothole model: P1 fine-tuned on pothole_v3 (RDD2022 + Bucko vehicle video
+# + StreetSurfaceVis/field hard negatives) at 640 px, 25 epochs, best epoch 23.
+# Source: C:/RoadGuardData/runs/finetune/P4_pothole_v3_640/weights/best.pt (ultralytics strips
+# the optimizer state at the end of training). Same-script val AP50 (conf 0.001, iou 0.45):
+# RDD2022 val 0.377 (P1 0.364), Bucko val 0.496 (P1 0.216).
+model_id: roadguard/pothole-p4
+weights_sha256: fd07868b7db72fcacb8fdce4d8e37027448f3a87d6e542f87376a43c4c9f8edb
+class_subset: true
+
+expected_classes:
+  - pothole
+
+mapping:
+  pothole: {damage_type: POTHOLE, rdd_code: D40}

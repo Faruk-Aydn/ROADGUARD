@@ -1,0 +1,39 @@
+# RoadGuard P5 — P4 continued at 960 px on pothole_v3 (small, distant potholes on vehicle video).
+# Why: the field misses are far potholes (~60x15 px at 720p). At 640 a median Bucko pothole
+# (88x37 px at 1080p) shrinks to ~29x12 px; at 960 it keeps ~44x18 px. Live inference runs the
+# pothole member on the road band only (RoiConfig), so 960 stays cheap there.
+# Selection split: RDD2022 val (pothole labels), comparable with P1/P4. Bucko val/test held out.
+
+model_checkpoint: "C:/RoadGuardData/runs/finetune/P4_pothole_v3_640/weights/best.pt"
+expected_checkpoint_sha256: "fd07868b7db72fcacb8fdce4d8e37027448f3a87d6e542f87376a43c4c9f8edb"
+
+dataset_yaml: "C:/RoadGuardData/prepared/pothole_v3/data.yaml"
+train_split: "train"
+val_split: "val"
+
+imgsz: 960
+batch: 2
+workers: 2
+cache: false
+device: "0"
+amp: true
+
+optimizer: "AdamW"
+lr0: 0.0002
+lrf: 0.05
+cos_lr: true
+weight_decay: 0.0005
+
+warmup_epochs: 1.0
+epochs: 15
+patience: 6
+
+mosaic: 1.0
+mixup: 0.0
+close_mosaic: 4
+
+freeze: 0
+seed: 42
+deterministic: true
+
+project_dir: "C:/RoadGuardData/runs/finetune"

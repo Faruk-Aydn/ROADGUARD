@@ -12,7 +12,7 @@ Members run concurrently on a frame (one thread per member, each model used by o
 at a time). Per-frame work is largely CPU-bound pre/post-processing and tracking, so this
 gives ~1.4x FPS with two members on a laptop RTX 3050 (live in-vehicle use).
 
-Optional per-member tracking options (all off by default, fusion_v1 does not use them):
+Optional per-member tracking options (all off by default; fusion_v2 uses them, fusion_v1 not):
 `roi` (infer a horizontal road band only, boxes mapped back to the full frame), `tracker`
 (member-specific ByteTrack yaml) and `class_min_confidence` (stricter per-class bars).
 

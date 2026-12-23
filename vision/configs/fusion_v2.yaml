@@ -1,0 +1,40 @@
+# Production fusion v2 (field improvement, 2026-12-23). Replaces fusion_v1 for live/video and
+# uploads. Full measurements: docs/reports/saha-iyilestirme/README.md.
+#
+# pothole member = P4 (P1 fine-tuned on pothole_v3: RDD2022 + Bucko vehicle video + hard
+# negatives). Weights stay under C:/RoadGuardData (outside git, SHA-pinned in
+# model_classes_p4.yaml); copy to models/weights/ for another machine and adjust the path.
+#   AP50, same script (conf 0.001, iou 0.45, 640):  RDD val 0.364 -> 0.377, Bucko val 0.216 -> 0.496
+#   single image, TTA + P3 ensemble (P/R/F1 F1):     RDD 0.406 -> 0.446, Bucko 0.209 -> 0.460,
+#                                                     close-up 0.589 -> 0.554 (P3 still merged)
+# Live / video tracking (session 55 replay, RTX 3050 Laptop, min_track_frames 3):
+#   road band y 0.45-0.90 at 960 px + low-confidence ByteTrack: both deep potholes (10-12 s)
+#   found, 0 pothole events elsewhere, ~32-37 FPS pipeline. fusion_v1 found neither.
+# surface_gate: YOLO11n-cls on the road band mutes crack classes on paving stones
+#   (session 55 replay: 11 paving crack false alarms -> 0; asphalt and Bucko videos never gated).
+members:
+  - name: cracks-baseline
+    weights: models/weights/rdd2022-yolov8s.pt
+    classes_config: vision/configs/model_classes.yaml
+    use_classes: [longitudinal_crack, transverse_crack, alligator_crack]
+    min_confidence: 0.20
+  - name: pothole-p4
+    weights: C:/RoadGuardData/runs/finetune/P4_pothole_v3_640/weights/best.pt
+    classes_config: vision/configs/model_classes_p4.yaml
+    use_classes: [pothole]
+    min_confidence: 0.20
+    tta: true
+    roi: {top: 0.45, bottom: 0.90, imgsz: 960}
+    tracker: vision/configs/bytetrack_lowconf.yaml
+  - name: pothole-closeup-p3
+    weights: models/weights/pothole-closeup-p3.pt
+    classes_config: vision/configs/model_classes_p3.yaml
+    use_classes: [pothole]
+    min_confidence: 0.30
+    tta: true
+    single_frame_only: true
+surface_gate:
+  weights: C:/RoadGuardData/runs/surface/surface_v2_y11n_288/weights/best.pt
+  weights_sha256: bba69c0c868e616064285f7374f9abe9a7496c2e08e28c3a44a70c7ec516921b
+  input_size: 288
+  suppress_classes: [longitudinal_crack, transverse_crack, alligator_crack]

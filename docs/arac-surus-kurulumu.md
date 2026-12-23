@@ -172,6 +172,11 @@ Canlı oturumun işlenmiş görüntüsü (tespit kutularıyla) laptopta `storage
 - **Çekim gücü:** Zayıf çekimde kareler atlanır. 15 saniyeden uzun kopmada oturum kapanır; o ana kadarki tespitler kaydedilmiş olur. Tekrar başlatmak için arabayı durdurup oturumu yeniden açın.
 - **Tespit hızı:** Laptop, mobil bağlantının taşıyabildiği kadar kareyi işler; genellikle saniyede 10-20 kare.
 - **Konum:** GPS telefonun saatiyle gelir; görüntü gecikmesini `LIVE_STREAM_DELAY_MS` ayarı düzeltir.
+- **Model yapılandırması:** Araç içi kullanım için `.env` dosyasına `VISION_FUSION_CONFIG_PATH=vision/configs/fusion_v2.yaml` yazın.
+  - Bu yapılandırma çukur modelini görüntünün yol bandında (yükseklik 0,45-0,90) 960 px ile çalıştırır.
+  - Parke taşı üzerindeyken çatlak alarmlarını susturur.
+  - Yol bandı oturum 55'teki telefon tutucusuna göre seçildi. Telefonu tutucuya benzer açıyla yerleştirin: yol görüntünün alt yarısında, kaput en altta kalsın.
+  - Ölçümler: `docs/reports/saha-iyilestirme/README.md`.
 
 ## Sorun giderme
 
