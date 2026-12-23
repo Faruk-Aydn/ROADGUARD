@@ -98,6 +98,8 @@ cd frontend; npm run build; cd ..
 
 ## Model
 
+**Araç içi canlı kullanım için önerilen yapılandırma `fusion_v2`** (`VISION_FUSION_CONFIG_PATH=vision/configs/fusion_v2.yaml`): çukur modeli P4 (Bučko araç videosu ve saha negatifleriyle ince ayar) canlı takipte yalnız yol bandını 960 px'te işler, yol yüzeyi sınıflandırıcısı parke taşı üzerinde çatlak alarmlarını susturur. Saha videosunda derin çukurların ikisi de bulundu, parkedeki yanlış alarmlar 11'den 0'a indi. Ayrıntı ve sınırlar: `docs/reports/saha-iyilestirme/README.md`. Aşağıdaki paragraf önceki üretim yapılandırması `fusion_v1`'i anlatır.
+
 Üretimde iki model sınıf bazlı birleştirilir (`VISION_FUSION_CONFIG_PATH=./vision/configs/fusion_v1.yaml`): çatlaklar baseline `rdd2022-yolov8s.pt`'den, çukur ise temiz RDD2022 D40 etiketleriyle eğitilen tek sınıf uzman modelden (`pothole-specialist-p1.pt`) gelir. Eşikler doğrulama kümesinde kalibre edilmiştir. Yüklenen tekil görsellerde buna yakın çekim çukur modeli (`pothole-closeup-p3.pt`, CC BY 4.0 yakın çekim fotoğraflarıyla ince ayar) eklenir ve iki çukur modelinin kutuları NMS ile birleştirilir; canlı kamera/video yalnız P1 kullanır. Ayrıntı: `docs/reports/a6-5/p3_closeup_ensemble.json`.
 
 | Ölçüt (RDD2022 internal_test, 4.641 görsel) | Baseline | **fusion_v1** |

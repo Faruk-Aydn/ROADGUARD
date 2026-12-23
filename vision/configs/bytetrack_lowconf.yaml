@@ -1,5 +1,6 @@
-# EXPERIMENTAL ByteTrack config for low-confidence members (small/far potholes, live driving).
-# Not used by fusion_v1. Select per member with `tracker: vision/configs/bytetrack_lowconf.yaml`.
+# ByteTrack config for low-confidence members (small/far potholes, live driving).
+# Used by the P4 pothole member of fusion_v2 (not by fusion_v1). Select per member with
+# `tracker: vision/configs/bytetrack_lowconf.yaml`.
 #
 # Why: with bytetrack.yaml a member threshold below 0.30 is not what decides tracking:
 #   - a new track starts only from a detection >= new_track_thresh (0.30),

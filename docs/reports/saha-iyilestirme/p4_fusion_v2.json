@@ -26,7 +26,8 @@
     "bucko_val_236_at_960 (live band runs at 960)": {
       "P4": 0.6056,
       "P5": 0.515
-    }
+    },
+    "acceptance_target_not_met": "Task criterion was RDD2022 val pothole AP50 >= 0.42 with P >= 0.50 and R >= 0.45 at the chosen threshold; P4 reaches 0.377 and P 0.49 / R 0.43 at 0.20 (TTA)."
   },
   "single_image_uploads": {
     "protocol": "TTA, P/R/F1 at IoU 0.5, members merged by same-class greedy NMS IoU 0.5 (as docs/reports/a6-5/p3_closeup_ensemble.json; P1-alone numbers reproduce that report exactly, the ensemble within 0.003)",
@@ -86,12 +87,13 @@
   "field_replay_session55": {
     "video": "storage/recordings/session_55_part001.mp4 (1280x720, 15 fps, 1,895 frames; deep potholes at 9-12.7 s, paving 41.8-116.2 s)",
     "tool": "scripts/model_evaluation/replay_video.py, min_track_frames 3 (live default), all P4 runs with bytetrack_lowconf + surface gate v2",
-    "fps_note": "R0-R4 measured with the GPU otherwise idle; R5/R6 and the fusion_v2 file run overlapped other GPU work",
+    "fps_note": "R0-R4, the fusion_v1 reference and the fusion_v2 idle run were measured with the GPU otherwise idle; R5/R6 and the first fusion_v2 file run (13.98 FPS) and analysis 56 (13.85 FPS) overlapped P5 training.",
     "runs": {
       "A fusion_v1 (live before)": {
         "pothole_hits": 0,
         "false_pothole_events": 0,
-        "paving_crack_events": 11
+        "paving_crack_events": 11,
+        "pipeline_fps": 38.1
       },
       "R0 fusion_v1 + gate": {
         "pothole_hits": 0,
@@ -145,11 +147,43 @@
             11.87,
             12.13
           ]
-        ]
+        ],
+        "pipeline_fps_idle_gpu": 31.22,
+        "wall_fps_idle_gpu": 25.51
+      },
+      "fusion_v1.yaml idle-GPU reference": {
+        "pothole_hits": 0,
+        "false_pothole_events": 0,
+        "paving_crack_events": 11,
+        "pipeline_fps": 39.78,
+        "wall_fps": 33.22
       }
     },
     "both_ground_truth_potholes_covered": "R1-R5 and fusion_v2: yes (E2 9.0-11.8 s and E3 10.3-12.7 s)",
-    "fragility": "pothole tracks last 3-4 frames; min_track_frames 4 drops them all. P5 (960 px training) did not fix this (see p5_rejected)."
+    "fragility": "pothole tracks last exactly 3 frames; min_track_frames 4 drops them all, and dropping frames (live mobile stream ~14 fps) loses events. P5 did not fix this (see p5_rejected).",
+    "frame_drop_fusion_v2 (pothole events in 9-12.7 s by min_track_frames 1/2/3; no pothole events elsewhere at any setting)": {
+      "15 fps": [
+        5,
+        3,
+        3
+      ],
+      "14 fps": [
+        5,
+        2,
+        2
+      ],
+      "12 fps": [
+        3,
+        2,
+        1
+      ],
+      "10 fps": [
+        2,
+        1,
+        0
+      ]
+    },
+    "hit_check": "2/2 confirmed by box check: the 10.93 s event lies on E2, the 11.87 s event on E3 (IoU ~0.55); score_field.py alone counts by time and its E2/E3 windows overlap."
   },
   "caveats": [
     "One field video with ground truth; the band and P4 threshold were chosen on it (5 + 2 replay configurations). Needs a second drive to confirm.",
