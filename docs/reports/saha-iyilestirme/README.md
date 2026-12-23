@@ -32,6 +32,9 @@ Hepsi aynı betikle ölçüldü (AP50, 640 px).
 | RDD2022 doğrulama (4.641 görüntü) | 0,364 | **0,377** |
 | Bučko araç videosu doğrulama (236 görüntü) | 0,216 | **0,496** |
 | Füzyon doğrulama mAP50 (4 sınıf) | 0,571 | **0,574** |
+| **Bağımsız test:** Bučko gün batımı videosu, 201 görüntü, 960 px | 0,181 | **0,554** |
+
+Bağımsız test kümesi hiçbir eğitimde ya da seçimde kullanılmadı; P4 seçildikten sonra bir kez ölçüldü.
 
 ### Tek fotoğraf yüklemesi
 
@@ -64,7 +67,11 @@ Tüm ölçümler makinece okunur biçimde [p4_fusion_v2.json](p4_fusion_v2.json)
 
 - **Tek video.** Elimizde doğrulanmış etiketli tek bir saha videosu var. Yol bandı ve eşik bu videoda seçildi. İkinci bir sürüşle doğrulanması gerekiyor.
 - **Kısa izler.** Çukur izleri 3–4 kare sürüyor; canlı sistem en az 3 kare istiyor, yani sınırdayız.
-- **P5 eğitiliyor.** P4, 960 px'te eğitimine devam ediyor. Uzaktaki çukurlarda skoru yükseltmesi bekleniyor; sabah değerlendirilecek.
+- **P5 denendi ve reddedildi.** P4, 960 px'te eğitilmeye devam edildi (P5).
+  - RDD fotoğraflarında biraz daha iyi: 640 px'te 0,388, P4 0,377.
+  - Araç videosunda daha kötü: Bučko 960 px'te 0,515, P4 0,606.
+  - Saha videosunda en fazla 2 isabet yaptı; P4 3 isabet yaptı.
+  - Canlıda P4 kalıyor. P4'ün 960 px'teki Bučko sonucu (0,606), yol bandını 960 px'te işleme kararını da destekliyor.
 - **Dokunulmayan test kümeleri.** RDD2022 `internal_test` ve Bučko test kümeleri hiçbir seçimde kullanılmadı.
 - **Ağırlıkların yeri.** Model ağırlıkları git dışında, `C:/RoadGuardData/runs/` altında duruyor ve SHA256 ile sabitlendi. Başka bir makinede çalıştırmak için `models/weights/` altına kopyalanıp yapılandırmadaki yol güncellenmeli.
 

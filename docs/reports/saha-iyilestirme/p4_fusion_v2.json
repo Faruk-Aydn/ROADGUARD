@@ -11,15 +11,76 @@
   },
   "ap50_same_script": {
     "protocol": "ultralytics val, imgsz 640, conf 0.001, iou 0.45, no TTA",
-    "rdd2022_val_4641": {"P1": 0.3636, "P4": 0.3768},
-    "bucko_val_236 (Clear Vid_2)": {"P1": 0.216, "P4": 0.4955},
-    "fusion_val_map50 (crack APs 0.6059/0.6214/0.6929 + pothole)": {"fusion_v1": 0.5709, "fusion_v2": 0.5743}
+    "rdd2022_val_4641": {
+      "P1": 0.3636,
+      "P4": 0.3768
+    },
+    "bucko_val_236 (Clear Vid_2)": {
+      "P1": 0.216,
+      "P4": 0.4955
+    },
+    "fusion_val_map50 (crack APs 0.6059/0.6214/0.6929 + pothole)": {
+      "fusion_v1": 0.5709,
+      "fusion_v2": 0.5743
+    },
+    "bucko_val_236_at_960 (live band runs at 960)": {
+      "P4": 0.6056,
+      "P5": 0.515
+    }
   },
   "single_image_uploads": {
     "protocol": "TTA, P/R/F1 at IoU 0.5, members merged by same-class greedy NMS IoU 0.5 (as docs/reports/a6-5/p3_closeup_ensemble.json; P1-alone numbers reproduce that report exactly, the ensemble within 0.003)",
-    "fusion_v1 (P1 0.15 + P3 0.30)": {"rdd_val": [0.464, 0.361, 0.406], "closeup_val": [0.687, 0.515, 0.589], "bucko_val": [0.434, 0.138, 0.209]},
-    "fusion_v2 (P4 0.20 + P3 0.30)": {"rdd_val": [0.463, 0.431, 0.446], "closeup_val": [0.573, 0.536, 0.554], "bucko_val": [0.562, 0.389, 0.460]},
-    "P4 0.20 alone": {"rdd_val": [0.49, 0.431, 0.459], "closeup_val": [0.538, 0.362, 0.433], "bucko_val": [0.699, 0.371, 0.485]},
+    "fusion_v1 (P1 0.15 + P3 0.30)": {
+      "rdd_val": [
+        0.464,
+        0.361,
+        0.406
+      ],
+      "closeup_val": [
+        0.687,
+        0.515,
+        0.589
+      ],
+      "bucko_val": [
+        0.434,
+        0.138,
+        0.209
+      ]
+    },
+    "fusion_v2 (P4 0.20 + P3 0.30)": {
+      "rdd_val": [
+        0.463,
+        0.431,
+        0.446
+      ],
+      "closeup_val": [
+        0.573,
+        0.536,
+        0.554
+      ],
+      "bucko_val": [
+        0.562,
+        0.389,
+        0.46
+      ]
+    },
+    "P4 0.20 alone": {
+      "rdd_val": [
+        0.49,
+        0.431,
+        0.459
+      ],
+      "closeup_val": [
+        0.538,
+        0.362,
+        0.433
+      ],
+      "bucko_val": [
+        0.699,
+        0.371,
+        0.485
+      ]
+    },
     "note": "close-up F1 -0.035 (P4 adds false positives on hand-held photos), dashcam/vehicle F1 +0.040 (RDD) and +0.251 (Bucko). Mean of the three: 0.401 -> 0.487."
   },
   "field_replay_session55": {
@@ -27,21 +88,140 @@
     "tool": "scripts/model_evaluation/replay_video.py, min_track_frames 3 (live default), all P4 runs with bytetrack_lowconf + surface gate v2",
     "fps_note": "R0-R4 measured with the GPU otherwise idle; R5/R6 and the fusion_v2 file run overlapped other GPU work",
     "runs": {
-      "A fusion_v1 (live before)":          {"pothole_hits": 0, "false_pothole_events": 0, "paving_crack_events": 11},
-      "R0 fusion_v1 + gate":                {"pothole_hits": 0, "false_pothole_events": 0, "paving_crack_events": 0, "pipeline_fps": 34.2},
-      "R1 P4 full frame 640":               {"pothole_hits": 3, "false_pothole_events": 1, "paving_crack_events": 0, "pipeline_fps": 36.9},
-      "R2 P4 full frame 960":               {"pothole_hits": 3, "false_pothole_events": 0, "paving_crack_events": 0, "pipeline_fps": 27.9},
-      "R3 P4 band 0.55-0.80 @960":          {"pothole_hits": 2, "false_pothole_events": 1, "paving_crack_events": 0, "pipeline_fps": 39.0},
-      "R4 P4 band 0.45-0.90 @960, t 0.15":  {"pothole_hits": 4, "false_pothole_events": 0, "paving_crack_events": 0, "pipeline_fps": 37.6},
-      "R5 P4 band 0.45-0.90 @960, t 0.20":  {"pothole_hits": 3, "false_pothole_events": 0, "paving_crack_events": 0},
-      "fusion_v2.yaml (= R5)":              {"pothole_hits": 3, "false_pothole_events": 0, "paving_crack_events": 0, "hit_times_s": [[10.93, 11.13], [11.6, 11.73], [11.87, 12.13]]}
+      "A fusion_v1 (live before)": {
+        "pothole_hits": 0,
+        "false_pothole_events": 0,
+        "paving_crack_events": 11
+      },
+      "R0 fusion_v1 + gate": {
+        "pothole_hits": 0,
+        "false_pothole_events": 0,
+        "paving_crack_events": 0,
+        "pipeline_fps": 34.2
+      },
+      "R1 P4 full frame 640": {
+        "pothole_hits": 3,
+        "false_pothole_events": 1,
+        "paving_crack_events": 0,
+        "pipeline_fps": 36.9
+      },
+      "R2 P4 full frame 960": {
+        "pothole_hits": 3,
+        "false_pothole_events": 0,
+        "paving_crack_events": 0,
+        "pipeline_fps": 27.9
+      },
+      "R3 P4 band 0.55-0.80 @960": {
+        "pothole_hits": 2,
+        "false_pothole_events": 1,
+        "paving_crack_events": 0,
+        "pipeline_fps": 39.0
+      },
+      "R4 P4 band 0.45-0.90 @960, t 0.15": {
+        "pothole_hits": 4,
+        "false_pothole_events": 0,
+        "paving_crack_events": 0,
+        "pipeline_fps": 37.6
+      },
+      "R5 P4 band 0.45-0.90 @960, t 0.20": {
+        "pothole_hits": 3,
+        "false_pothole_events": 0,
+        "paving_crack_events": 0
+      },
+      "fusion_v2.yaml (= R5)": {
+        "pothole_hits": 3,
+        "false_pothole_events": 0,
+        "paving_crack_events": 0,
+        "hit_times_s": [
+          [
+            10.93,
+            11.13
+          ],
+          [
+            11.6,
+            11.73
+          ],
+          [
+            11.87,
+            12.13
+          ]
+        ]
+      }
     },
     "both_ground_truth_potholes_covered": "R1-R5 and fusion_v2: yes (E2 9.0-11.8 s and E3 10.3-12.7 s)",
-    "fragility": "pothole tracks last 3-4 frames; min_track_frames 4 drops them all. P5 (960 px training) is the follow-up."
+    "fragility": "pothole tracks last 3-4 frames; min_track_frames 4 drops them all. P5 (960 px training) did not fix this (see p5_rejected)."
   },
   "caveats": [
     "One field video with ground truth; the band and P4 threshold were chosen on it (5 + 2 replay configurations). Needs a second drive to confirm.",
     "session_55_part001.mp4 is the annotated live recording (fusion_v1 boxes burned in, none in the pothole window). Raw recording now exists for new drives (LIVE_RECORD_RAW).",
     "RDD2022 internal_test and Bucko test were not used for any choice."
-  ]
+  ],
+  "p5_rejected": {
+    "run": "C:/RoadGuardData/runs/finetune/P5_pothole_v3_960 (P4 continued at 960 px, early stop at epoch 14, best epoch 8; sha256 dab3cefd...)",
+    "ap50_same_script (conf 0.001, iou 0.45, batch 4)": {
+      "rdd_val_640": {
+        "P4": 0.3768,
+        "P5": 0.3878
+      },
+      "rdd_val_960": {
+        "P4": 0.3201,
+        "P5": 0.3735
+      },
+      "bucko_val_640": {
+        "P4": 0.4955,
+        "P5": 0.415
+      },
+      "bucko_val_960": {
+        "P4": 0.6056,
+        "P5": 0.515
+      }
+    },
+    "session55_replay (gate v2 + lowconf, min_track_frames 3)": {
+      "P5 band 0.45-0.90 @960 t0.15": {
+        "pothole_hits": 2,
+        "false_pothole_events": 0
+      },
+      "P5 band 0.45-0.90 @960 t0.20": {
+        "pothole_hits": 1,
+        "false_pothole_events": 0
+      },
+      "P5 full frame 960 t0.20": {
+        "pothole_hits": 0,
+        "false_pothole_events": 1
+      },
+      "P5 band 0.55-0.80 @960 t0.20": {
+        "pothole_hits": 0,
+        "false_pothole_events": 0
+      },
+      "P4 band 0.45-0.90 @960 t0.20 (fusion_v2)": {
+        "pothole_hits": 3,
+        "false_pothole_events": 0
+      }
+    },
+    "decision": "rejected: better only on RDD still photos at 640 (+0.011); worse on vehicle video (Bucko 960 -0.091) and on the field replay. fusion_v2 keeps P4."
+  },
+  "final_heldout_test_once": {
+    "split": "Bucko test_bucko (201 images, 'Sunset' video, never used for training or any choice; evaluated once after P4 was chosen)",
+    "protocol": "same script, conf 0.001, iou 0.45, batch 4",
+    "ap50": {
+      "640": {
+        "P1": 0.1528,
+        "P4": 0.5294
+      },
+      "960": {
+        "P1": 0.1813,
+        "P4": 0.5537
+      }
+    },
+    "p_r_at_960": {
+      "P1": [
+        0.287,
+        0.264
+      ],
+      "P4": [
+        0.584,
+        0.571
+      ]
+    }
+  }
 }
