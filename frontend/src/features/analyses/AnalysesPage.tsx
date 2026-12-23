@@ -149,6 +149,7 @@ export function AnalysesPage() {
   const [isDemo, setIsDemo] = useState(false);
   const [gpsTrack, setGpsTrack] = useState<File | null>(null);
   const [videoStartedAt, setVideoStartedAt] = useState("");
+  const [realtimeReplay, setRealtimeReplay] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [confidence, setConfidence] = useState<string>("0.35");
   const [latitude, setLatitude] = useState("");
@@ -264,6 +265,7 @@ export function AnalysesPage() {
       longitude: lon,
       gpsTrack: sourceType === "VIDEO" ? gpsTrack : null,
       videoStartedAt: videoStartedAt || undefined,
+      realtimeReplay: sourceType === "VIDEO" && realtimeReplay,
     });
   };
 
@@ -431,6 +433,22 @@ export function AnalysesPage() {
                     koordinatın yerine geçer). Başlangıç zamanı boşsa iz videoyla aynı anda başlamış kabul
                     edilir. İzin kapsamadığı anlara konum atanmaz.
                   </p>
+                  <label className="flex items-start gap-2 text-xs text-[var(--rg-text-primary)] sm:col-span-2">
+                    <input
+                      type="checkbox"
+                      checked={realtimeReplay}
+                      onChange={(e) => setRealtimeReplay(e.target.checked)}
+                      className="mt-0.5"
+                    />
+                    <span>
+                      <span className="font-medium">Gerçek zamanlı oynat (kayıt tekrarı)</span>
+                      <span className="block text-[var(--rg-text-secondary)]">
+                        Video çekildiği hızda, canlı kamera gibi işlenir: işlenmiş görüntü canlı izlenir,
+                        tespitler oynatma sırasında haritaya düşer. Oturum &quot;Kayıt tekrarı&quot; olarak
+                        etiketlenir.
+                      </span>
+                    </span>
+                  </label>
                 </div>
               )}
             </fieldset>

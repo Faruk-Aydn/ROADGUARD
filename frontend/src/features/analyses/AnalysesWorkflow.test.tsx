@@ -134,6 +134,76 @@ describe("AnalysesWorkflow", () => {
     expect(screen.getByText("Kuyrukta")).toBeInTheDocument();
   });
 
+  it("sends the real-time replay flag only for videos and labels replay sessions", async () => {
+    let sent: FormData | null = null;
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith("/analyses") && (init?.method ?? "GET").toUpperCase() === "POST") {
+        sent = init?.body as FormData;
+        return new Response(
+          JSON.stringify({
+            session_id: 88,
+            source_type: "VIDEO",
+            source_name: "yuruyus.mp4",
+            status: "QUEUED",
+            confidence_threshold: 0.35,
+            total_frames: null,
+            created_at: "2026-12-23T10:00:00Z",
+          }),
+          { status: 202, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.includes("/analyses/88")) {
+        return new Response(
+          JSON.stringify({
+            id: 88,
+            source_type: "VIDEO",
+            source_name: "yuruyus.mp4",
+            status: "COMPLETED",
+            confidence_threshold: 0.35,
+            frames_processed: 90,
+            total_frames: 90,
+            progress_percent: 100,
+            avg_fps: 29.0,
+            avg_latency_ms: 30.0,
+            detection_count: 0,
+            cancellable: false,
+            cancel_requested: false,
+            realtime_replay: true,
+            error_message: null,
+            created_at: "2026-12-23T10:00:00Z",
+            started_at: "2026-12-23T10:00:01Z",
+            ended_at: "2026-12-23T10:00:04Z",
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url.includes("/analyses")) {
+        return new Response(JSON.stringify({ items: [], total: 0, limit: 10, offset: 0 }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      return new Response("{}", { status: 404 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    renderAnalysesRoute("/live-analysis");
+
+    expect(screen.queryByText(/Gerçek zamanlı oynat/i)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Video \(VIDEO\)/i }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /Gerçek zamanlı oynat/i }));
+    const video = new File(["mp4bytes"], "yuruyus.mp4", { type: "video/mp4" });
+    fireEvent.change(screen.getByLabelText("Medya Dosyası Seçimi"), { target: { files: [video] } });
+    fireEvent.click(screen.getByRole("button", { name: /Yükle ve Analizi Başlat/i }));
+
+    expect(await screen.findByText(/Analiz #88/i)).toBeInTheDocument();
+    expect(sent).not.toBeNull();
+    expect(sent!.get("realtime_replay")).toBe("true");
+    expect(sent!.get("source_type")).toBe("VIDEO");
+    expect(screen.getByText("KAYIT TEKRARI")).toBeInTheDocument();
+  });
+
   it("displays upload errors from backend API cleanly", async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);

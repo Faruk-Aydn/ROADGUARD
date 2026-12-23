@@ -31,6 +31,7 @@ class AnalysisSessionResponse(BaseModel):
     cancellable: bool
     cancel_requested: bool
     pause_requested: bool = False
+    realtime_replay: bool = False
     error_message: str | None
     created_at: datetime
     started_at: datetime | None

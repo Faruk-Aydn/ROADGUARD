@@ -164,3 +164,115 @@ def test_image_source_demo_flag_labels_packets(tmp_path: Path) -> None:
         packet = src.read()
         assert src.source_type == SourceType.DEMO
         assert packet is not None and packet.source_type == SourceType.DEMO
+
+
+class _TimedCapture:
+    """Fake capture with grab/retrieve and per-frame timestamps at a fixed fps."""
+
+    def __init__(self, n_frames: int, fps: float) -> None:
+        self._n = n_frames
+        self._fps = fps
+        self._cur = -1
+        self.released = False
+
+    def isOpened(self) -> bool:
+        return not self.released
+
+    def get(self, prop: int) -> float:
+        if prop == cv2.CAP_PROP_FPS:
+            return self._fps
+        if prop == cv2.CAP_PROP_POS_MSEC:
+            return max(self._cur, 0) * 1000.0 / self._fps
+        return 0.0
+
+    def grab(self) -> bool:
+        if self._cur + 1 >= self._n:
+            return False
+        self._cur += 1
+        return True
+
+    def retrieve(self) -> tuple[bool, np.ndarray]:
+        return True, np.full((4, 4, 3), self._cur, dtype=np.uint8)
+
+    def read(self) -> tuple[bool, np.ndarray | None]:
+        return self.retrieve() if self.grab() else (False, None)
+
+    def release(self) -> None:
+        self.released = True
+
+
+class _Clock:
+    def __init__(self) -> None:
+        self.now = 0.0
+        self.slept = 0.0
+
+    def __call__(self) -> float:
+        return self.now
+
+    def sleep(self, seconds: float) -> None:
+        self.slept += seconds
+        self.now += seconds
+
+
+def _realtime_source(tmp_path: Path, cap: _TimedCapture, clock: _Clock) -> VideoFileSource:
+    video_path = tmp_path / "walk.mp4"
+    video_path.write_bytes(b"x")
+    return VideoFileSource(
+        video_path, realtime=True, capture_factory=lambda _p: cap, clock=clock, sleep=clock.sleep
+    )
+
+
+def test_realtime_video_waits_for_each_frame_when_processing_is_fast(tmp_path: Path) -> None:
+    clock = _Clock()
+    src = _realtime_source(tmp_path, _TimedCapture(5, fps=10.0), clock)
+    with src:
+        positions = []
+        while (packet := src.read()) is not None:
+            positions.append(packet.video_position_ms)
+    assert positions == [0, 100, 200, 300, 400]
+    assert clock.slept == pytest.approx(0.4)
+    assert src.dropped_frames == 0
+
+
+def test_realtime_video_drops_late_frames_like_a_live_stream(tmp_path: Path) -> None:
+    clock = _Clock()
+    src = _realtime_source(tmp_path, _TimedCapture(5, fps=10.0), clock)
+    with src:
+        positions, indices = [], []
+        while (packet := src.read()) is not None:
+            positions.append(packet.video_position_ms)
+            indices.append(packet.frame_index)
+            clock.now += 0.25  # the pipeline needs 250 ms per frame
+    assert positions == [0, 200, 400]
+    assert indices == [0, 1, 2]  # consecutive, as from a live stream
+    assert src.dropped_frames == 2
+
+
+def test_realtime_video_resumes_after_a_pause_without_skipping(tmp_path: Path) -> None:
+    clock = _Clock()
+    src = _realtime_source(tmp_path, _TimedCapture(3, fps=10.0), clock)
+    with src:
+        first = src.read()
+        clock.now += 5.0  # paused for 5 s
+        second = src.read()
+    assert first is not None and second is not None
+    assert second.video_position_ms == 100
+    assert src.dropped_frames == 0
+    assert clock.slept == pytest.approx(0.1)
+
+
+def test_video_source_is_not_paced_by_default(tmp_path: Path) -> None:
+    clock = _Clock()
+    video_path = tmp_path / "file.mp4"
+    video_path.write_bytes(b"x")
+    cap = _TimedCapture(4, fps=10.0)
+    src = VideoFileSource(
+        video_path, capture_factory=lambda _p: cap, clock=clock, sleep=clock.sleep
+    )
+    with src:
+        count = 0
+        while src.read() is not None:
+            count += 1
+            clock.now += 1.0
+    assert count == 4
+    assert clock.slept == 0.0

@@ -452,3 +452,141 @@ def test_demo_image_upload_is_processed_as_single_frame_and_labeled_demo(
             db.execute(select(Detection).where(Detection.session_id == session.id)).scalars()
         )
     assert rows and all(d.source_type == "DEMO" for d in rows)
+
+
+def test_realtime_replay_plays_at_recorded_speed_checkpoints_and_stops_gracefully(
+    db_factory: sessionmaker[Session], tmp_path: Path
+) -> None:
+    import io
+
+    from app.models.enums import SourceType
+    from tests.workers.test_vision_worker import _avi_bytes
+
+    storage = StorageService(tmp_path / "storage", min_free_disk_bytes=0)
+    queue = JobQueueService()
+    gpx = (
+        b'<?xml version="1.0"?><gpx version="1.1"><trk><trkseg>'
+        b'<trkpt lat="38.67" lon="39.20"><time>2026-12-23T10:00:00Z</time></trkpt>'
+        b'<trkpt lat="38.68" lon="39.21"><time>2026-12-23T10:00:10Z</time></trkpt>'
+        b"</trkseg></trk></gpx>"
+    )
+    with db_factory() as db:
+        user = _user(db)
+        session = AnalysisService(storage, queue).create_analysis(
+            db,
+            user=user,
+            # 16 frames at 10 fps: 1.5 s of video
+            file_stream=io.BytesIO(_avi_bytes(tmp_path / "walk.avi", frame_count=16)),
+            original_filename="yuruyus.avi",
+            source_type=SourceType.VIDEO,
+            content_type="video/x-msvideo",
+            gps_track_bytes=gpx,
+            realtime_replay=True,
+        )
+        session_id = session.id
+        assert session.realtime_replay is True
+
+    detector = _FakeWorkerDetector()
+    seen: dict[str, object] = {}
+
+    def _hook(frame_no: int) -> None:
+        if frame_no == 1:
+            seen["t_first"] = time.monotonic()
+        if frame_no == 9:
+            seen["t_ninth"] = time.monotonic()
+            with db_factory() as ctl:
+                seen["persisted_while_playing"] = ctl.execute(
+                    text("SELECT count(*) FROM detections WHERE session_id = :id"),
+                    {"id": session_id},
+                ).scalar_one()
+        if frame_no == 10:
+            with db_factory() as ctl:  # operator presses "stop" during the replay
+                ctl.execute(
+                    text("UPDATE analysis_sessions SET cancel_requested = true WHERE id = :id"),
+                    {"id": session_id},
+                )
+                ctl.commit()
+
+    detector.on_track_hook = _hook
+    recorder_calls: list[int] = []
+    worker = VisionWorker(
+        db_factory,
+        queue,
+        VisionAdapter(storage, detector=detector),
+        worker_id="worker-replay",
+        heartbeat_every_n_frames=1,
+        checkpoint_interval_seconds=0.0,
+        result_handler=lambda db, s, r: _persist(db, s, r, storage),
+        recorder_factory=lambda sid: recorder_calls.append(sid),  # type: ignore[arg-type,func-returns-value]
+    )
+    try:
+        worker.startup()
+        assert worker.process_next_job() is True
+    finally:
+        worker.close()
+
+    # Paced like a live camera: 8 frame intervals at 10 fps take about 0.8 s, not milliseconds.
+    assert float(seen["t_ninth"]) - float(seen["t_first"]) >= 0.6
+    # Events reach the database (and the map) while the video is still playing.
+    assert int(seen["persisted_while_playing"]) >= 1
+    assert recorder_calls == []  # the source is already a recording
+
+    with db_factory() as db:
+        done = db.get(AnalysisSession, session_id)
+        assert done is not None
+        assert done.status == SessionStatus.COMPLETED.value  # stop keeps the replay's events
+        rows = list(
+            db.execute(select(Detection).where(Detection.session_id == session_id)).scalars()
+        )
+    assert rows and all(d.source_type == "VIDEO" for d in rows)
+    assert all(d.latitude is not None for d in rows)  # positions come from the GPX track
+
+
+def test_realtime_replay_flag_via_api_is_video_only(
+    db_factory: sessionmaker[Session], tmp_path: Path
+) -> None:
+    from tests.workers.test_vision_worker import _avi_bytes, _png_bytes
+
+    url = str(db_factory.kw["bind"].url.render_as_string(hide_password=False))
+    settings = Settings(
+        environment="test",
+        database_url=url,
+        test_database_url=url,
+        storage_root=str(tmp_path / "storage"),
+        min_free_disk_mb=0,
+    )
+    with db_factory() as db:
+        _user(db)
+    with TestClient(create_app(settings)) as client:
+        login = client.post("/api/v1/auth/login", json={"email": EMAIL, "password": "LivePass123!"})
+        headers = {"X-CSRF-Token": login.cookies.get("roadguard_csrf") or ""}
+        ok = client.post(
+            "/api/v1/analyses",
+            files={"file": ("walk.avi", _avi_bytes(tmp_path / "walk.avi"), "video/x-msvideo")},
+            data={"source_type": "VIDEO", "realtime_replay": "true"},
+            headers=headers,
+        )
+        assert ok.status_code == 202, ok.text
+        session = client.get(f"/api/v1/analyses/{ok.json()['session_id']}").json()
+        assert session["realtime_replay"] is True
+
+        plain = client.post(
+            "/api/v1/analyses",
+            files={"file": ("walk2.avi", _avi_bytes(tmp_path / "walk2.avi"), "video/x-msvideo")},
+            data={"source_type": "VIDEO"},
+            headers=headers,
+        )
+        assert plain.status_code == 202, plain.text
+        assert (
+            client.get(f"/api/v1/analyses/{plain.json()['session_id']}").json()["realtime_replay"]
+            is False
+        )
+
+        image = client.post(
+            "/api/v1/analyses",
+            files={"file": ("yol.png", _png_bytes(), "image/png")},
+            data={"source_type": "IMAGE", "realtime_replay": "true"},
+            headers=headers,
+        )
+        assert image.status_code == 422
+        assert image.json()["error"]["code"] == "REPLAY_ONLY_FOR_VIDEO"

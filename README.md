@@ -18,6 +18,7 @@ Kamera, video veya görsel üzerinden yol hasarlarını (çukur ve çatlak) ger�
 | Türkçe kanıt etiketleri; yüklenen görsellerde çukur için TTA | Çalışıyor |
 | Yakın çekim çukur modeli (P3) yüklenen görsellerde P1 ile birlikte | Çalışıyor |
 | Araçta gerçek zamanlı tespit: telefon kamerası (IP Webcam) + canlı telefon GPS'i (GPSLogger), ~22 FPS | Çalışıyor ([kurulum](docs/arac-surus-kurulumu.md)) |
+| Kayıttan gerçek zamanlı oynatma: GPS'li video çekildiği hızda, canlı kamera gibi işlenir ("Kayıt tekrarı" etiketiyle) | Çalışıyor ([kullanım](docs/arac-surus-kurulumu.md)) |
 | Genel Bakış, Raporlama (Recharts) ve Hasar Haritası (Leaflet + OpenStreetMap) | Çalışıyor |
 | GPS: video için GPX izi (tespit başına konum), elle koordinat veya görsel EXIF GPS | Çalışıyor |
 | Bakım önceliği: şiddet, büyüklük ve aynı bölgede tekrar tespit (`config/priority.yaml`) | Çalışıyor |

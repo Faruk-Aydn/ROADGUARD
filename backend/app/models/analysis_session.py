@@ -90,6 +90,10 @@ class AnalysisSession(Base):
     pause_requested: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default=false()
     )
+    # VIDEO played back at its recorded speed like a live camera (labeled "kayıt tekrarı").
+    realtime_replay: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
     locked_by: Mapped[str | None] = mapped_column(String(120), nullable=True)
     locked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

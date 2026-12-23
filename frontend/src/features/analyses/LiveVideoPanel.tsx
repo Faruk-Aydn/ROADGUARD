@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { MapPin, Pause, Play, Radio, Square, WifiOff } from "lucide-react";
 import { useEffect, useState } from "react";
 
+import { ReplayBadge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { Card, CardDescription, CardHeader, CardTitle } from "../../components/ui/Card";
 import { RAW_CLASS_LABELS, formatDateTime, formatPercent } from "../../lib/format";
@@ -80,6 +81,9 @@ export function LiveVideoPanel({ session }: { session: AnalysisSessionItem }) {
   const [connection, setConnection] = useState<ConnectionState>("connecting");
   const isCamera = session.source_type === "CAMERA";
   const isDemo = session.source_type === "DEMO";
+  const isReplay = Boolean(session.realtime_replay);
+  // Camera and replay sessions keep what was detected when stopped; uploads are cancelled.
+  const keepsOnStop = isCamera || isReplay;
   const processing = session.status === "PROCESSING";
 
   const liveQuery = useQuery({
@@ -128,7 +132,8 @@ export function LiveVideoPanel({ session }: { session: AnalysisSessionItem }) {
         <CardHeader>
           <div>
             <CardTitle className="flex items-center gap-2">
-              Canlı Görüntü
+              {isReplay ? "Kayıttan Gerçek Zamanlı Oynatma" : "Canlı Görüntü"}
+              {isReplay && <ReplayBadge />}
               {isDemo && (
                 <span className="rounded bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800">DEMO</span>
               )}
@@ -156,7 +161,7 @@ export function LiveVideoPanel({ session }: { session: AnalysisSessionItem }) {
               icon={<Square className="h-3.5 w-3.5" aria-hidden="true" />}
               onClick={() => stopMutation.mutate()}
             >
-              {session.cancel_requested ? "Durduruluyor..." : isCamera ? "Durdur ve Kaydet" : "Durdur"}
+              {session.cancel_requested ? "Durduruluyor..." : keepsOnStop ? "Durdur ve Kaydet" : "Durdur"}
             </Button>
           </div>
         </CardHeader>
@@ -178,9 +183,14 @@ export function LiveVideoPanel({ session }: { session: AnalysisSessionItem }) {
           )}
 
           <div className="absolute top-3 left-3 flex items-center gap-2">
-            {processing && connection === "live" && !paused && (
+            {processing && connection === "live" && !paused && !isReplay && (
               <span className="flex items-center gap-1.5 rounded bg-red-600 px-2 py-0.5 text-xs font-bold text-white">
                 <Radio className="h-3 w-3" aria-hidden="true" /> CANLI
+              </span>
+            )}
+            {processing && connection === "live" && !paused && isReplay && (
+              <span className="flex items-center gap-1.5 rounded bg-violet-600 px-2 py-0.5 text-xs font-bold text-white">
+                <Play className="h-3 w-3" aria-hidden="true" /> OYNATILIYOR · KAYIT TEKRARI
               </span>
             )}
             {paused && (
@@ -227,7 +237,7 @@ export function LiveVideoPanel({ session }: { session: AnalysisSessionItem }) {
           ) : (
             <p className="text-xs text-[var(--rg-text-secondary)]">Henüz olay yok.</p>
           )}
-          {isCamera && (
+          {keepsOnStop && (
             <p className="mt-3 text-xs text-[var(--rg-text-secondary)]">
               Tespitler yaklaşık 15 saniyede bir veritabanına kaydedilir; "Durdur ve Kaydet" kalanları yazar.
             </p>

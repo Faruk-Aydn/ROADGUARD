@@ -97,4 +97,30 @@ describe("LiveVideoPanel", () => {
       expect(fetchMock.mock.calls.some((c) => String((c as unknown[])[0]).endsWith("/analyses/91/cancel"))).toBe(true),
     );
   });
+
+  it("labels a real-time replay as a recording, never as live", async () => {
+    const replay: AnalysisSessionItem = {
+      ...SESSION,
+      source_type: "VIDEO",
+      source_name: "yuruyus.mp4",
+      realtime_replay: true,
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => json({ ...replay, session: replay, recent_events: [], events_by_class: {}, paused: false })),
+    );
+
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <LiveVideoPanel session={replay} />
+      </QueryClientProvider>,
+    );
+
+    fireEvent.load(screen.getByAltText("Analiz #91 işlenmiş canlı görüntü"));
+    expect(await screen.findByText(/OYNATILIYOR/)).toBeInTheDocument();
+    expect(screen.queryByText("CANLI")).not.toBeInTheDocument();
+    expect(screen.getByText("Kayıttan Gerçek Zamanlı Oynatma")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Durdur ve Kaydet" })).toBeInTheDocument();
+  });
 });

@@ -174,6 +174,7 @@ export interface CreateAnalysisParams {
   longitude?: number;
   gpsTrack?: File | null;
   videoStartedAt?: string;
+  realtimeReplay?: boolean;
 }
 
 export function createAnalysis({
@@ -184,6 +185,7 @@ export function createAnalysis({
   longitude,
   gpsTrack,
   videoStartedAt,
+  realtimeReplay,
 }: CreateAnalysisParams): Promise<AnalysisCreateResponse> {
   const formData = new FormData();
   formData.append("file", file);
@@ -193,6 +195,7 @@ export function createAnalysis({
     formData.append("latitude", String(latitude));
     formData.append("longitude", String(longitude));
   }
+  if (realtimeReplay) formData.append("realtime_replay", "true");
   if (gpsTrack) {
     formData.append("gps_track", gpsTrack);
     if (videoStartedAt) formData.append("video_started_at", new Date(videoStartedAt).toISOString());

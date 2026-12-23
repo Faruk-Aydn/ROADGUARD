@@ -178,6 +178,36 @@ Canlı oturumun işlenmiş görüntüsü (tespit kutularıyla) laptopta `storage
   - Yol bandı oturum 55'teki telefon tutucusuna göre seçildi. Telefonu tutucuya benzer açıyla yerleştirin: yol görüntünün alt yarısında, kaput en altta kalsın.
   - Ölçümler: `docs/reports/saha-iyilestirme/README.md`.
 
+## 6. Kayıttan gerçek zamanlı oynatma (yürüyüş veya sürüş kaydı)
+
+Laptop yanınızda değilse ya da mobil veri yetmiyorsa bu yolu kullanın. Telefonla GPS'li video çekin, sonra laptopta videoyu çekildiği hızda oynatın.
+- Sistem her kareyi videodaki zamanında işler. İşleme geç kalırsa canlı yayındaki gibi araya giren kareleri atlar.
+- İşlenmiş görüntü canlı izlenir. Tespitler oynatma sırasında haritaya düşer; konumlar GPX izinden gelir.
+- Bu canlı tespit değil, kaydın gerçek zamanlı hızda tekrarıdır. Oturum arayüzde **KAYIT TEKRARI** etiketiyle görünür. Sunarken de "kayıttan, gerçek zamanlı hızda oynatma" deyin.
+
+### Çekim
+
+1. **GPSLogger:** Ayarlar → Günlük ayrıntıları → **GPX olarak kaydet** açık olsun. Sıklık 1 saniye yeterli.
+2. Açık havada **Günlüğü başlat**'a basın. Enlem ve Boylam dolana kadar bekleyin (30 saniye-2 dakika). Kapalı alanda konum gelmez.
+3. Konum gelir gelmez telefonun kendi kamera uygulamasında videoyu başlatın: 1080p, 30 FPS, **yatay**.
+   - Videoyu konumdan çok sonra başlatırsanız, yüklerken video başlangıç saatini girin. Saat girilmezse video ilk GPS konumu anında başlamış sayılır.
+4. Telefonu göğüs hizasında yola doğru tutun: yol görüntünün alt yarısında kalsın. Yürürken telefonu sallamamaya çalışın.
+5. Bitince önce videoyu, sonra GPSLogger günlüğünü durdurun.
+6. GPX dosyasını GPSLogger'ın sağ alttaki paylaş simgesiyle kendinize gönderin. Samsung'da `Android/data` klasörüne dosya yöneticisiyle ulaşmak zordur. Videoyu da laptopa aktarın (kablo, Drive vb.).
+
+### Laptopta oynatma
+
+1. **Analizler** → yeni analiz → **Video**. Videoyu ve **GPS izi (.gpx)** dosyasını seçin.
+2. Gerekirse **Video başlangıç zamanı** alanını doldurun (3. adımdaki not).
+3. **Gerçek zamanlı oynat (kayıt tekrarı)** kutusunu işaretleyip başlatın.
+4. Analiz sayfasında görüntü **Kayıttan Gerçek Zamanlı Oynatma** başlığıyla akar. **Durdur** o ana kadarki tespitleri saklayıp oturumu tamamlar.
+
+### Bilmeniz gerekenler
+
+- **Yol bandı:** `fusion_v2` çukur modelini görüntünün 0,45-0,90 yükseklik bandında çalıştırır. Yürüyüş görüntüsünde kaput yoktur; telefonu çok dik ya da çok yatık tutarsanız yol bu bandın dışına kayar.
+- **Video kaydı:** Oynatma ayrıca işlenmiş video dosyası yazmaz; kaynak zaten sizin videonuzdur. Her tespitin kanıt görselleri yine kaydedilir.
+- **Konum:** GPX'te 30 saniyeden uzun boşluk olan anlardaki tespitlere konum atanmaz.
+
 ## Sorun giderme
 
 | Belirti | Çözüm |

@@ -49,6 +49,7 @@ export interface AnalysisSessionItem {
   cancellable: boolean;
   cancel_requested: boolean;
   pause_requested?: boolean;
+  realtime_replay?: boolean;
   latitude?: number | null;
   longitude?: number | null;
   location_source?: string | null;

@@ -352,7 +352,11 @@ class VisionWorker:
         stopped_by_shutdown = False
         observed_frames = 0
         # A live camera has no natural end: "stop" finishes it normally and keeps detections.
-        graceful_stop = job.source_type == SourceType.CAMERA.value
+        # A real-time replay of a recorded video behaves the same way: events are saved while
+        # it plays (so the map fills in as during a drive) and "stop" keeps them.
+        is_camera = job.source_type == SourceType.CAMERA.value
+        is_replay = bool(getattr(job, "realtime_replay", False)) and not is_camera
+        graceful_stop = is_camera or is_replay
         live = _LivePublisher(
             self._live_store,
             job.id,
@@ -361,12 +365,12 @@ class VisionWorker:
         )
         recorder = (
             self._recorder_factory(job.id)
-            if graceful_stop and self._recorder_factory is not None
+            if is_camera and self._recorder_factory is not None
             else None
         )
         raw_recorder = (
             self._raw_recorder_factory(job.id)
-            if graceful_stop and self._raw_recorder_factory is not None
+            if is_camera and self._raw_recorder_factory is not None
             else None
         )
 

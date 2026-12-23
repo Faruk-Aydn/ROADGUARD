@@ -1,5 +1,12 @@
-"""Sequential video file frame source supporting standard VIDEO and labeled DEMO modes."""
+"""Sequential video file frame source supporting standard VIDEO and labeled DEMO modes.
 
+With `realtime=True` the file is played back at its recorded speed, like a live camera:
+frames are handed out when they are due, frames the pipeline is too slow for are dropped
+(a live stream only ever offers its newest frame), and a pause or stall continues where it
+stopped instead of skipping the paused part of the video.
+"""
+
+import time
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
@@ -11,26 +18,50 @@ from roadguard_vision.errors import SourceOpenError
 from roadguard_vision.sources.base import FrameSource
 from roadguard_vision.types import FramePacket, SourceType
 
+# A gap this long between two reads means the run was paused or stalled, not slow.
+_STALL_RESET_S = 1.0
+_DEFAULT_FPS = 30.0
+
 
 class VideoFileSource(FrameSource):
-    """Reads video frames sequentially without dropping frames."""
+    """Reads video frames sequentially (all frames, or paced in real time)."""
 
     def __init__(
         self,
         path: Path | str,
         *,
         is_demo: bool = False,
+        realtime: bool = False,
         target_width: int | None = None,
         target_height: int | None = None,
         capture_factory: Callable[[str], Any] | None = None,
+        clock: Callable[[], float] | None = None,
+        sleep: Callable[[float], None] | None = None,
     ) -> None:
         self._path = Path(path)
         self._is_demo = is_demo
+        self._realtime = realtime
         self._target_width = target_width
         self._target_height = target_height
         self._capture_factory = capture_factory or cv2.VideoCapture
+        self._clock = clock or time.monotonic
+        self._sleep = sleep or time.sleep
         self._capture: Any = None
         self._frame_index = 0
+        self._grabbed = 0
+        self._frame_ms = 1000.0 / _DEFAULT_FPS
+        self._t0: float | None = None
+        self._last_read_end: float | None = None
+        self._dropped = 0
+
+    @property
+    def realtime(self) -> bool:
+        return self._realtime
+
+    @property
+    def dropped_frames(self) -> int:
+        """Frames skipped in real-time playback because processing fell behind."""
+        return self._dropped
 
     @property
     def is_open(self) -> bool:
@@ -56,13 +87,25 @@ class VideoFileSource(FrameSource):
 
         self._capture = capture
         self._frame_index = 0
+        self._grabbed = 0
+        self._t0 = None
+        self._last_read_end = None
+        self._dropped = 0
+        fps = float(capture.get(cv2.CAP_PROP_FPS) or 0.0)
+        self._frame_ms = 1000.0 / fps if 1.0 <= fps <= 240.0 else 1000.0 / _DEFAULT_FPS
 
     def read(self) -> FramePacket | None:
         if self._capture is None:
             raise SourceOpenError("Video kaynağı açılmadan kare okunamaz.")
 
-        ok, frame = self._capture.read()
-        if not ok or frame is None:
+        if self._realtime:
+            frame, video_position_ms = self._read_paced()
+        else:
+            ok, frame = self._capture.read()
+            if not ok:
+                frame = None
+            video_position_ms = self._position_ms() if frame is not None else None
+        if frame is None:
             self.close()
             return None
 
@@ -75,9 +118,6 @@ class VideoFileSource(FrameSource):
                     interpolation=cv2.INTER_AREA,
                 )
 
-        pos_ms_raw = self._capture.get(cv2.CAP_PROP_POS_MSEC)
-        video_position_ms = int(pos_ms_raw) if pos_ms_raw and pos_ms_raw >= 0 else None
-
         packet = FramePacket(
             frame_index=self._frame_index,
             image=frame,
@@ -88,6 +128,39 @@ class VideoFileSource(FrameSource):
         )
         self._frame_index += 1
         return packet
+
+    def _position_ms(self) -> int | None:
+        pos_ms_raw = self._capture.get(cv2.CAP_PROP_POS_MSEC)
+        return int(pos_ms_raw) if pos_ms_raw and pos_ms_raw >= 0 else None
+
+    def _read_paced(self) -> tuple[Any, int | None]:
+        now = self._clock()
+        if self._t0 is None:
+            self._t0 = now
+        elif self._last_read_end is not None and now - self._last_read_end > _STALL_RESET_S:
+            self._t0 += now - self._last_read_end  # resume after a pause, do not skip it
+        elapsed_ms = (now - self._t0) * 1000.0
+
+        position_ms = 0.0
+        while True:
+            if not self._capture.grab():
+                return None, None
+            self._grabbed += 1
+            raw = self._position_ms()
+            # Some containers report no timestamps: fall back to the frame count.
+            position_ms = float(raw) if raw else (self._grabbed - 1) * self._frame_ms
+            if position_ms >= elapsed_ms - self._frame_ms:
+                break
+            self._dropped += 1  # too late: a live stream would not offer this frame anymore
+
+        ok, frame = self._capture.retrieve()
+        if not ok or frame is None:
+            return None, None
+        wait_s = self._t0 + position_ms / 1000.0 - self._clock()
+        if wait_s > 0:
+            self._sleep(wait_s)
+        self._last_read_end = self._clock()
+        return frame, int(position_ms)
 
     def close(self) -> None:
         if self._capture is not None:

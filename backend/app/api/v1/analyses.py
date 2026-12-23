@@ -86,6 +86,7 @@ def serialize_session(session: AnalysisSession, *, detection_count: int) -> Anal
         cancellable=session.status in _CANCELLABLE_STATES,
         cancel_requested=session.cancel_requested,
         pause_requested=session.pause_requested,
+        realtime_replay=session.realtime_replay,
         error_message=sanitize_error_message(session.error_message),
         created_at=session.created_at,
         started_at=session.started_at,
@@ -184,6 +185,7 @@ def create_analysis(
     longitude: Annotated[float | None, Form(ge=-180.0, le=180.0)] = None,
     gps_track: Annotated[UploadFile | None, File()] = None,
     video_started_at: Annotated[datetime | None, Form()] = None,
+    realtime_replay: Annotated[bool, Form()] = False,
 ) -> AnalysisCreateResponse:
     """Validate an uploaded image/video, store it securely, and enqueue analysis."""
     gps_bytes: bytes | None = None
@@ -205,6 +207,7 @@ def create_analysis(
             longitude=longitude,
             gps_track_bytes=gps_bytes,
             video_started_at=video_started_at,
+            realtime_replay=realtime_replay,
         )
     finally:
         file.file.close()

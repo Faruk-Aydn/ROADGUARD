@@ -133,12 +133,13 @@ class VisionAdapter:
 
         if session.source_type == SourceType.IMAGE.value:
             return ImageSource(resolved_input)
+        replay = bool(getattr(session, "realtime_replay", False))
         if session.source_type == SourceType.VIDEO.value:
-            return VideoFileSource(resolved_input, is_demo=False)
+            return VideoFileSource(resolved_input, is_demo=False, realtime=replay)
         if session.source_type == SourceType.DEMO.value:
             if resolved_input.suffix.lower() in IMAGE_EXTENSIONS:
                 return ImageSource(resolved_input, is_demo=True)
-            return VideoFileSource(resolved_input, is_demo=True)
+            return VideoFileSource(resolved_input, is_demo=True, realtime=replay)
 
         raise SourceOpenError(f"Worker akışı bu kaynak türünü desteklemiyor: {session.source_type}")
 

@@ -6,7 +6,7 @@ import { ArrowLeft, Eye, RefreshCw, XCircle } from "lucide-react";
 import { EmptyState } from "../../components/feedback/EmptyState";
 import { ErrorState } from "../../components/feedback/ErrorState";
 import { LoadingState } from "../../components/feedback/LoadingState";
-import { PriorityBadge, StatusBadge } from "../../components/ui/Badge";
+import { PriorityBadge, ReplayBadge, StatusBadge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { Card, CardDescription, CardHeader, CardTitle } from "../../components/ui/Card";
 import {
@@ -199,8 +199,9 @@ export function AnalysisDetailPage() {
       <Card>
         <CardHeader>
           <div>
-            <CardTitle>
+            <CardTitle className="flex items-center gap-2">
               Analiz #{session.id} — {session.source_name}
+              {session.realtime_replay && <ReplayBadge />}
             </CardTitle>
             <CardDescription>
               Kaynak Türü: {session.source_type} • Güven Eşiği: {session.confidence_threshold}

@@ -89,6 +89,7 @@ class AnalysisService:
         longitude: float | None = None,
         gps_track_bytes: bytes | None = None,
         video_started_at: datetime | None = None,
+        realtime_replay: bool = False,
     ) -> AnalysisSession:
         """Create an AnalysisSession, store validated media, and enqueue it atomically."""
         try:
@@ -118,6 +119,13 @@ class AnalysisService:
                 status_code=422,
                 code="INVALID_CONFIDENCE_THRESHOLD",
                 message="Güven eşiği 0.0 ile 1.0 arasında olmalıdır.",
+            )
+
+        if realtime_replay and storage_kind != SourceType.VIDEO:
+            raise AppError(
+                status_code=422,
+                code="REPLAY_ONLY_FOR_VIDEO",
+                message="Gerçek zamanlı oynatma yalnızca video analizlerinde kullanılabilir.",
             )
 
         manual_location = validate_coordinate_pair(latitude, longitude)
@@ -153,6 +161,7 @@ class AnalysisService:
             total_frames=1 if storage_kind == SourceType.IMAGE else None,
             max_attempts=self._default_max_attempts,
             started_by=user.id,
+            realtime_replay=realtime_replay,
         )
         if track is not None:
             first = next((p for p in track if p[0] >= 0), track[-1])

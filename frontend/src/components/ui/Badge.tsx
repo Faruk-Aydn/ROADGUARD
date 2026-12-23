@@ -86,6 +86,17 @@ export function RoleBadge({ role }: { role: UserRole }) {
 }
 
 /** Marks sample/presentation data so it is never mistaken for real field detections. */
+export function ReplayBadge() {
+  return (
+    <span
+      title="Kayıtlı video, çekildiği hızda canlı kamera gibi oynatıldı"
+      className="inline-flex items-center rounded border border-violet-300 bg-violet-100 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-violet-800"
+    >
+      KAYIT TEKRARI
+    </span>
+  );
+}
+
 export function DemoBadge() {
   return (
     <span
