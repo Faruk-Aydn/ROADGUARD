@@ -59,6 +59,64 @@ cd ..
 
 Model ağırlığı `models/weights/rdd2022-yolov8s.pt` konumunda olmalıdır. Bu dosya Git'e eklenmez ([scripts/download_model.py](scripts/download_model.py)). Ağırlığın SHA256 değeri [vision/configs/model_classes.yaml](vision/configs/model_classes.yaml) ile doğrulanır. Ağırlık yoksa sistem tespit üretmez.
 
+## Veri Seti
+
+Veri setleri bu depoda **yer almaz**; aşağıdaki bağlantılardan indirilir. Hepsi internetteki açık kaynaklardır. Tek istisna, kendi sürüş videomuzdan alınan 161 karedir (5. satır).
+
+| # | Veri seti | Ne için kullanıldı? | Bağlantı |
+|---|---|---|---|
+| 1 | **RDD2022** (6 ülke, 47.420 yol görüntüsü; boyuna, enine, timsah sırtı çatlak ve çukur) | Hazır çatlak modelinin eğitim verisi; çukur modellerinin eğitimi ve doğrulaması | https://doi.org/10.6084/m9.figshare.21431547 · https://github.com/sekilab/RoadDamageDetector |
+| 2 | **Bučko vd. çukur veri seti** (Slovakya, araç içi kamera; gündüz, akşam, gece, yağmur, gün batımı) | Çukur modeli P4'ün eğitimi, doğrulaması ve bağımsız testi | https://figshare.com/articles/figure/Potholes_dataset_with_YOLO_annotations/21214400 |
+| 3 | **StreetSurfaceVis** (sokak görüntüleri, yüzey türü etiketli) | Yol yüzeyi sınıflandırıcısı; P4 için hasarsız (negatif) parke örnekleri | https://zenodo.org/records/11449977 |
+| 4 | **Yakın çekim çukur fotoğrafları** (Roboflow, CC BY 4.0) | Yalnızca tek fotoğraf yüklemede kullanılan P3 modelinin eğitimi | https://universe.roboflow.com/project-ssayl/potholes-detection-d4rma · https://huggingface.co/datasets/Ryukijano/Pothole-detection-Yolov8 · https://huggingface.co/datasets/keremberke/pothole-segmentation |
+| 5 | **Saha sürüşü** (kendi kaydımız, 21 Aralık 2026, Fırat Üniversitesi kampüsü, 1280×720) | P4 için 161 hasarsız parke karesi; ayrıca sahada deneme | İnternette yok; ayrı `VeriSeti` dosyasındadır |
+
+### Çukur modeli P4'ün verisi
+
+| Kaynak | Eğitim | Doğrulama | Bağımsız test |
+|---|---:|---:|---:|
+| RDD2022 (yalnızca çukur etiketleri) | 5.037 | 4.641 | – |
+| Bučko araç videosu | 1.662 | 236 | 201 |
+| StreetSurfaceVis (negatif) | 1.500 | – | – |
+| Saha sürüşü (negatif) | 161 | – | – |
+| **Toplam** | **8.360** | **4.877** | **201** |
+
+- **Etiket biçimi:** YOLO (`sınıf x_merkez y_merkez genişlik yükseklik`, 0–1 arası). Negatif görüntülerin etiket dosyası boştur. Bučko setindeki rögar kapağı etiketleri çıkarılmıştır.
+- **Bölme:** Bučko videoları video bazında bölünmüştür; aynı videonun kareleri iki kümeye birden düşmez. Gün batımı videosu yalnızca model seçildikten sonra, bir kez ölçülmüştür.
+- **Yüzey sınıflandırıcısı:** eğitimde 16.692 (asfalt 8.320, parke 6.510, toprak 1.862), doğrulamada 776 görüntü. Eğitim sayısına yapay kaput eklenmiş kopyalar dahildir.
+- **P3:** 5.037 RDD2022 görüntüsü ve 3.815 yakın çekim fotoğrafı.
+
+### Veriyi hazırlama ve eğitim
+
+İndirilen veriler `C:/RoadGuardData/` altına açılır. Beklenen klasör yolları ilgili betiklerin başında yazar ve parametreyle değiştirilebilir.
+
+```powershell
+# Çukur: RDD2022'den tek sınıflı küme -> P1 modeli
+.venv\Scripts\python.exe -m scripts.training.build_pothole_specialist
+.venv\Scripts\python.exe -m scripts.training.train_rdd2022 --config scripts/training/configs/rdd2022_pothole_specialist.yaml --experiment P1_pothole_specialist_640
+
+# RDD2022 + Bučko + StreetSurfaceVis + saha kareleri -> P4 modeli
+.venv\Scripts\python.exe -m scripts.training.build_pothole_v3 --field-negatives <saha karelerinin klasörü>
+.venv\Scripts\python.exe -m scripts.training.train_rdd2022 --config scripts/training/configs/pothole_v3_p4.yaml --experiment P4_pothole_v3_640
+
+# Yakın çekim fotoğrafları -> P3 modeli
+.venv\Scripts\python.exe -m scripts.training.build_closeup_mix
+.venv\Scripts\python.exe -m scripts.training.train_p2_closeup
+
+# Yol yüzeyi sınıflandırma kümesi (YOLO11n-cls, 288 piksel)
+.venv\Scripts\python.exe -m scripts.training.build_surface_v1
+```
+
+### Model ağırlıkları
+
+Ağırlık dosyaları (`.pt`) da depoda yoktur. Hazır çatlak modeli şu komutla iner ve sistem yalnızca bu modelle de çalışır (`.env` içinde `VISION_FUSION_CONFIG_PATH` boş bırakılır; çukur tespiti bu durumda çok zayıftır):
+
+```powershell
+.venv\Scripts\python.exe -m scripts.download_model
+```
+
+Çukur modelleri (P1, P3, P4) ve yüzey sınıflandırıcısı yukarıdaki adımlarla eğitilir. Eğitilen dosyanın SHA256 değeri farklı çıkacağı için `vision/configs/` altındaki ilgili değer ve yol güncellenmelidir.
+
 ## Çalıştırma
 
 Üç ayrı terminalde:
@@ -75,7 +133,7 @@ Harita ve panoları sunumdan önce doldurmak için örnek yol görsellerini ger�
 
 ```powershell
 cd backend
-..\.venv\Scripts\python.exe -m app.db.load_demo C:\RoadGuardData\RDD2022\prepared\pothole_specialist\imagesal --count 40
+..\.venv\Scripts\python.exe -m app.db.load_demo C:\RoadGuardData\RDD2022\prepared\pothole_specialist\images\val --count 40
 ```
 
 Tespitler gerçek model çıktısıdır. Konumlar ise sunum için Ankara çevresinde kümelenmiş **sentetik** koordinatlardır (`--center`, `--radius-km`, `--spots` ile değiştirilebilir). Bu yüzden oturumlar DEMO olarak kaydedilir, arayüzde "DEMO" etiketiyle gösterilir ve Genel Bakış'ta ayrıca sayılır. Arayüzden de görsel veya videoyu "DEMO olarak işaretle" seçeneğiyle yükleyebilirsiniz.
@@ -91,8 +149,7 @@ Bu betik test veritabanını (`db-test`, port 5433, tmpfs) başlatır. Ardından
 **Tarayıcı (E2E) testleri:** Gerçek Chromium ile giriş, tüm sayfalar (masaüstü + mobil taşma kontrolü), CSV dışa aktarma, durum değiştirme + not ve harita kontrol edilir. Test kendi backend'ini ve derlenmiş frontend'ini başlatır; yalnızca `_test` ile biten veritabanında çalışır. Dev sunucularını (8000/4173) önce kapatın:
 
 ```powershell
-.venv\Scripts\python.exe -m pip install -r e2e
-equirements.txt; .venv\Scripts\python.exe -m playwright install chromium
+.venv\Scripts\python.exe -m pip install -r e2e\requirements.txt; .venv\Scripts\python.exe -m playwright install chromium
 cd frontend; npm run build; cd ..
 .venv\Scripts\python.exe -m pytest e2e -q
 ```
@@ -121,6 +178,6 @@ Baseline'ın çukur sınıfı farklı RDD kodlarıyla eğitilmiş görünmektedi
 - **Derinlik ve alan:** Tek RGB görüntüden gerçek derinlik veya alan ölçülemez. Büyüklük puanı, bounding box'ın kareye oranından türetilen göreli bir değerdir.
 - **Öncelik puanı** açıklanabilir bir karar destek skorudur; mühendislik değerlendirmesinin yerini tutmaz. Güven skoru önceliğe dahil edilmez.
 - İşlenen yüklemeler varsayılan olarak silinir (`DELETE_UPLOADS_AFTER_PROCESSING`); kanıt kareleri saklanır.
-- PDF rapor ve mobil uygulama kapsam dışıdır.
+- Mobil uygulama kapsam dışıdır.
 
-Lisanslar: [docs/licenses.md](docs/licenses.md).
+Lisanslar ve atıflar: [docs/licenses.md](docs/licenses.md).
